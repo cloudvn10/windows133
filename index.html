@@ -1,0 +1,1816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Windows 11</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; overflow: hidden; height: 100vh; width: 100vw; user-select: none; }
+    :root { --accent: #60cdff; --accent-dark: #0067c0; --win-radius: 12px; }
+
+    /* ===== BOOT SCREEN ===== */
+    #boot-screen {
+      position: fixed; inset: 0; background: #000; z-index: 999999;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 80px;
+      transition: opacity 0.9s ease;
+    }
+    #boot-screen.hide { opacity: 0; pointer-events: none; }
+    .boot-dots { display: flex; gap: 10px; }
+    .boot-dot { width: 8px; height: 8px; border-radius: 50%; background: #fff; opacity: 0; animation: bdot 1.6s ease-in-out infinite; }
+    .boot-dot:nth-child(1){animation-delay:0s} .boot-dot:nth-child(2){animation-delay:.25s}
+    .boot-dot:nth-child(3){animation-delay:.5s} .boot-dot:nth-child(4){animation-delay:.75s}
+    .boot-dot:nth-child(5){animation-delay:1s}
+    @keyframes bdot { 0%,100%{opacity:.15;transform:scale(.75)} 45%{opacity:1;transform:scale(1.15)} }
+
+    /* ===== SHUTDOWN / RESTART SCREEN ===== */
+    #overlay-screen {
+      position: fixed; inset: 0; background: #000; z-index: 999998;
+      display: none; flex-direction: column; align-items: center; justify-content: center; gap: 40px; color: #fff;
+    }
+    #overlay-screen.show { display: flex; }
+    #overlay-msg { font-size: 22px; font-weight: 300; letter-spacing: 1px; }
+
+    /* ===== POWER MENU ===== */
+    #power-menu-popup {
+      position: fixed; bottom: 110px; right: 20px; z-index: 9850;
+      background: rgba(28,28,28,.97); backdrop-filter: blur(60px);
+      border: 1px solid rgba(255,255,255,.12); border-radius: 10px;
+      padding: 6px; box-shadow: 0 16px 48px rgba(0,0,0,.7); min-width: 176px;
+      display: none; animation: pmIn .18s ease;
+    }
+    #power-menu-popup.show { display: block; }
+    @keyframes pmIn { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+    .pm-item { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 7px; cursor: pointer; font-size: 13px; color: #fff; transition: background .12s; }
+    .pm-item:hover { background: rgba(255,255,255,.1); }
+    .pm-item svg { width: 18px; height: 18px; flex-shrink: 0; }
+
+    /* ===== DESKTOP ===== */
+    #desktop {
+      width: 100vw; height: 100vh; position: relative; overflow: hidden;
+      background:
+        radial-gradient(ellipse at 18% 78%, rgba(0,120,215,.85) 0%, transparent 55%),
+        radial-gradient(ellipse at 82% 18%, rgba(120,60,220,.7) 0%, transparent 52%),
+        radial-gradient(ellipse at 55% 62%, rgba(0,180,255,.35) 0%, transparent 48%),
+        radial-gradient(ellipse at 28% 28%, rgba(0,90,200,.55) 0%, transparent 42%),
+        radial-gradient(ellipse at 72% 75%, rgba(80,0,180,.4) 0%, transparent 45%),
+        linear-gradient(150deg, #030d1f 0%, #0a2855 22%, #14194a 45%, #260d5a 68%, #100830 100%);
+    }
+    #desktop::before { content:''; position:absolute; inset:0; pointer-events:none; background:radial-gradient(ellipse at 40% 50%, rgba(255,255,255,.05) 0%, transparent 60%); }
+    #desktop-icons { position:absolute; top:16px; left:16px; display:flex; flex-direction:column; gap:4px; }
+    .desk-icon { display:flex; flex-direction:column; align-items:center; gap:4px; padding:8px 6px; border-radius:6px; cursor:pointer; width:80px; transition:background .15s; }
+    .desk-icon:hover { background:rgba(255,255,255,.12); }
+    .desk-icon img { width:40px; height:40px; object-fit:contain; }
+    .desk-icon span { font-size:11px; color:#fff; text-align:center; text-shadow:0 1px 3px rgba(0,0,0,.8); line-height:1.3; }
+
+    /* ===== TASKBAR ===== */
+    #taskbar {
+      position:fixed; bottom:0; left:0; right:0; height:48px;
+      background:rgba(28,28,28,.88); backdrop-filter:blur(30px) saturate(180%);
+      border-top:1px solid rgba(255,255,255,.07); display:flex; align-items:center; justify-content:space-between; z-index:9000; padding:0 12px;
+    }
+    #taskbar-center { position:absolute; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:2px; }
+    .tb-btn { width:40px; height:40px; border-radius:5px; display:flex; align-items:center; justify-content:center; cursor:pointer; position:relative; transition:background .15s; }
+    .tb-btn:hover { background:rgba(255,255,255,.1); }
+    .tb-btn.tb-active::after { content:''; position:absolute; bottom:3px; left:50%; transform:translateX(-50%); width:14px; height:3px; background:var(--accent); border-radius:2px; }
+    .tb-btn img { width:22px; height:22px; object-fit:contain; }
+    #tray { display:flex; align-items:center; gap:2px; }
+    .tray-btn { padding:4px 8px; border-radius:5px; cursor:pointer; display:flex; align-items:center; gap:6px; transition:background .15s; }
+    .tray-btn:hover { background:rgba(255,255,255,.1); }
+    #clock-display { font-size:11.5px; color:#fff; line-height:1.5; text-align:right; }
+
+    /* ===== START MENU ===== */
+    #start-menu {
+      position:fixed; bottom:56px; left:50%; transform:translateX(-50%) translateY(8px) scale(.97);
+      width:640px; border-radius:var(--win-radius); z-index:8900; opacity:0; pointer-events:none;
+      transition:all .22s cubic-bezier(.25,.46,.45,.94);
+      box-shadow:0 32px 80px rgba(0,0,0,.7), 0 0 0 1px rgba(255,255,255,.09);
+    }
+    #start-menu.open { opacity:1; pointer-events:all; transform:translateX(-50%) translateY(0) scale(1); }
+    #start-inner { background:rgba(30,30,30,.96); backdrop-filter:blur(80px) saturate(200%); border:1px solid rgba(255,255,255,.1); border-radius:var(--win-radius); padding:28px 28px 20px; color:#fff; }
+    #start-search { width:100%; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.15); border-radius:20px; padding:8px 16px; color:#fff; font-size:13px; outline:none; }
+    #start-search::placeholder { color:rgba(255,255,255,.45); }
+    #start-search:focus { background:rgba(255,255,255,.12); border-color:var(--accent); }
+    .start-section-title { font-size:12px; color:rgba(255,255,255,.55); margin:16px 0 10px; font-weight:500; }
+    #pinned-grid { display:grid; grid-template-columns:repeat(6,1fr); gap:4px; }
+    .pin-app { display:flex; flex-direction:column; align-items:center; gap:6px; padding:10px 8px; border-radius:6px; cursor:pointer; transition:background .15s; }
+    .pin-app:hover { background:rgba(255,255,255,.1); }
+    .pin-app img { width:32px; height:32px; object-fit:contain; }
+    .pin-app span { font-size:11px; color:rgba(255,255,255,.9); text-align:center; }
+
+    /* ===== WINDOWS ===== */
+    .win { position:fixed; display:flex; flex-direction:column; border-radius:var(--win-radius); overflow:hidden; box-shadow:0 20px 60px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.09); min-width:320px; min-height:220px; transition:box-shadow .2s; animation:win-open .2s ease; }
+    .win.focused { box-shadow:0 24px 70px rgba(0,0,0,.65),0 0 0 1px rgba(255,255,255,.13); }
+    .win.minimized { display:none; }
+    @keyframes win-open { from{opacity:0;transform:scale(.94)} to{opacity:1;transform:scale(1)} }
+    .win-bar { height:36px; display:flex; align-items:center; cursor:move; flex-shrink:0; }
+    .win-icon { width:16px; height:16px; margin-left:12px; object-fit:contain; }
+    .win-title-text { font-size:12.5px; font-weight:400; flex:1; margin-left:8px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+    .win-btns { display:flex; margin-left:auto; }
+    .wbtn { width:46px; height:36px; display:flex; align-items:center; justify-content:center; cursor:pointer; font-size:10px; transition:background .12s; }
+    .wbtn:hover { background:rgba(255,255,255,.12); }
+    .wbtn.cls:hover { background:#c42b1c; }
+    .wbtn:last-child { border-radius:0 var(--win-radius) 0 0; }
+    .win-body { flex:1; overflow:hidden; position:relative; }
+    .win-light .win-bar { background:rgba(243,243,243,.93); backdrop-filter:blur(60px); border-bottom:1px solid rgba(0,0,0,.06); color:#111; }
+    .win-light .wbtn { color:#111; }
+    .win-light .wbtn:hover { background:rgba(0,0,0,.07); }
+    .win-light .wbtn.cls:hover { background:#c42b1c; color:#fff; }
+    .win-dark .win-bar { background:rgba(32,32,32,.95); backdrop-filter:blur(60px); border-bottom:1px solid rgba(255,255,255,.06); color:#fff; }
+    .win-dark .wbtn { color:#fff; }
+
+    /* ===== FILE EXPLORER ===== */
+    .fe-wrap { display:flex; height:100%; background:rgba(243,243,243,.97); }
+    .fe-sidebar { width:200px; border-right:1px solid rgba(0,0,0,.08); padding:8px 4px; background:rgba(235,235,235,.95); overflow-y:auto; }
+    .fe-sitem { display:flex; align-items:center; gap:8px; padding:5px 10px; border-radius:5px; cursor:pointer; font-size:12.5px; color:#222; transition:background .12s; }
+    .fe-sitem:hover { background:rgba(0,0,0,.06); }
+    .fe-sitem img { width:16px; height:16px; }
+    .fe-main { flex:1; display:flex; flex-direction:column; overflow:hidden; }
+    .fe-toolbar { padding:6px 12px; border-bottom:1px solid rgba(0,0,0,.07); display:flex; align-items:center; gap:6px; background:rgba(248,248,248,.9); }
+    .fe-tb-btn { padding:4px 10px; border-radius:4px; font-size:12px; color:#111; cursor:pointer; display:flex; align-items:center; gap:4px; border:none; background:transparent; transition:background .12s; }
+    .fe-tb-btn:hover { background:rgba(0,0,0,.08); }
+    .fe-addr { flex:1; background:rgba(255,255,255,.8); border:1px solid rgba(0,0,0,.15); border-radius:4px; padding:3px 10px; font-size:12px; color:#111; outline:none; }
+    .fe-files { flex:1; padding:12px; display:grid; grid-template-columns:repeat(auto-fill,minmax(90px,1fr)); gap:8px; overflow-y:auto; align-content:start; }
+    .fe-file { display:flex; flex-direction:column; align-items:center; gap:4px; padding:8px 6px; border-radius:6px; cursor:pointer; transition:background .12s; }
+    .fe-file:hover { background:rgba(0,120,212,.1); }
+    .fe-file img { width:40px; height:40px; }
+    .fe-file span { font-size:11px; color:#111; text-align:center; line-height:1.3; }
+
+    /* ===== NOTEPAD ===== */
+    .np-wrap { display:flex; flex-direction:column; height:100%; background:#fff; }
+    .np-menu { display:flex; border-bottom:1px solid rgba(0,0,0,.08); background:#f3f3f3; padding:2px 4px; }
+    .np-menu-btn { padding:4px 10px; font-size:12.5px; color:#111; cursor:pointer; border-radius:3px; position:relative; border:none; background:transparent; }
+    .np-menu-btn:hover { background:rgba(0,0,0,.06); }
+    .np-dropdown { position:absolute; top:100%; left:0; background:#fff; border:1px solid rgba(0,0,0,.12); border-radius:5px; box-shadow:0 4px 16px rgba(0,0,0,.15); z-index:100; min-width:160px; padding:4px; display:none; }
+    .np-dropdown.open { display:block; }
+    .np-ditem { padding:6px 12px; font-size:12.5px; color:#111; cursor:pointer; border-radius:3px; transition:background .1s; }
+    .np-ditem:hover { background:rgba(0,0,0,.06); }
+    .np-textarea { flex:1; border:none; outline:none; padding:12px 16px; font-size:13.5px; font-family:inherit; resize:none; color:#111; line-height:1.6; }
+    .np-status { padding:3px 12px; font-size:11.5px; color:#666; background:#f3f3f3; border-top:1px solid rgba(0,0,0,.07); }
+
+    /* ===== BROWSER ===== */
+    .br-wrap { display:flex; flex-direction:column; height:100%; background:#f3f3f3; }
+    .br-bar { display:flex; align-items:center; gap:6px; padding:6px 10px; background:#f3f3f3; border-bottom:1px solid rgba(0,0,0,.08); }
+    .br-nav-btn { width:30px; height:30px; border-radius:4px; display:flex; align-items:center; justify-content:center; cursor:pointer; font-size:12px; color:#111; transition:background .12s; border:none; background:transparent; }
+    .br-nav-btn:hover { background:rgba(0,0,0,.08); }
+    .br-url { flex:1; background:#fff; border:1px solid rgba(0,0,0,.2); border-radius:20px; padding:5px 14px; font-size:12.5px; outline:none; color:#111; }
+    .br-url:focus { border-color:#0067c0; box-shadow:0 0 0 2px rgba(0,103,192,.2); }
+    .br-iframe { flex:1; border:none; width:100%; height:100%; background:#fff; }
+    .br-blocked {
+      position:absolute; inset:0; background:#f3f3f3;
+      display:none; flex-direction:column; align-items:center; justify-content:center; gap:14px;
+    }
+    .br-blocked.show { display:flex; }
+    .br-blocked img { width:56px; height:56px; }
+    .br-blocked h3 { font-size:17px; color:#111; font-weight:500; }
+    .br-blocked p { font-size:13px; color:#666; text-align:center; max-width:320px; line-height:1.5; }
+    .br-blocked button { padding:8px 22px; background:#0067c0; color:#fff; border:none; border-radius:20px; cursor:pointer; font-size:13px; }
+    .br-blocked button:hover { background:#0052a3; }
+    .br-loading { position:absolute; inset:0; background:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; }
+    .br-loading-spinner { width:32px; height:32px; border:3px solid rgba(0,103,192,.2); border-top-color:#0067c0; border-radius:50%; animation:brspin .8s linear infinite; }
+    @keyframes brspin { to{transform:rotate(360deg)} }
+
+    /* ===== CMD ===== */
+    .cmd-wrap { height:100%; background:#0c0c0c; color:#cccccc; display:flex; flex-direction:column; padding:8px; font-family:"Cascadia Code","Consolas","Courier New",monospace; font-size:13px; }
+    .cmd-out { flex:1; overflow-y:auto; white-space:pre-wrap; line-height:1.5; }
+    .cmd-line { display:flex; align-items:center; gap:4px; margin-top:4px; }
+    .cmd-prompt { color:#cccccc; white-space:nowrap; }
+    .cmd-input { flex:1; background:transparent; border:none; outline:none; color:#cccccc; font-family:inherit; font-size:inherit; caret-color:#fff; }
+
+    /* ===== PAINT ===== */
+    .pt-wrap { display:flex; flex-direction:column; height:100%; background:#e8e8e8; }
+    .pt-toolbar { padding:6px 10px; background:#f3f3f3; border-bottom:1px solid rgba(0,0,0,.1); display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+    .pt-tool-btn { padding:4px 10px; border:1px solid transparent; border-radius:4px; cursor:pointer; font-size:12px; color:#111; background:transparent; transition:all .12s; }
+    .pt-tool-btn:hover { background:rgba(0,0,0,.08); }
+    .pt-tool-btn.active { background:rgba(0,120,212,.15); border-color:rgba(0,120,212,.5); }
+    .pt-colors { display:flex; gap:3px; align-items:center; }
+    .pt-color { width:22px; height:22px; border-radius:3px; cursor:pointer; border:2px solid transparent; transition:border-color .12s; }
+    .pt-color.selected { border-color:#0067c0; }
+    .pt-color:hover { transform:scale(1.1); }
+    .pt-size { width:60px; cursor:pointer; }
+    .pt-canvas-wrap { flex:1; overflow:auto; display:flex; align-items:flex-start; justify-content:flex-start; padding:12px; background:#e8e8e8; }
+    #paint-canvas { cursor:crosshair; box-shadow:0 2px 8px rgba(0,0,0,.2); }
+
+    /* ===== STORE ===== */
+    .ms-wrap { display:flex; height:100%; background:#fff; }
+    .ms-sidebar { width:200px; background:#f3f3f3; border-right:1px solid rgba(0,0,0,.08); padding:12px 8px; }
+    .ms-sitem { display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:5px; cursor:pointer; font-size:13px; color:#111; transition:background .12s; }
+    .ms-sitem:hover { background:rgba(0,0,0,.07); }
+    .ms-sitem.ms-active { background:rgba(0,120,212,.12); color:#0067c0; }
+    .ms-sitem img { width:18px; height:18px; }
+    .ms-main { flex:1; overflow-y:auto; padding:20px; }
+    .ms-hero { height:220px; border-radius:10px; background:linear-gradient(135deg,#0067c0,#60cdff); display:flex; align-items:flex-end; padding:20px; color:#fff; margin-bottom:24px; position:relative; overflow:hidden; }
+    .ms-apps-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:12px; }
+    .ms-app-card { border:1px solid rgba(0,0,0,.1); border-radius:8px; overflow:hidden; cursor:pointer; transition:box-shadow .15s; }
+    .ms-app-card:hover { box-shadow:0 4px 16px rgba(0,0,0,.12); }
+    .ms-card-img { height:100px; display:flex; align-items:center; justify-content:center; font-size:40px; }
+    .ms-card-info { padding:8px; background:#fff; }
+    .ms-card-info h4 { font-size:12.5px; font-weight:500; color:#111; margin-bottom:2px; }
+    .ms-card-info span { font-size:11px; color:#666; }
+    .ms-stars { color:#f8a800; font-size:11px; }
+
+    /* ===== SPOTIFY ===== */
+    .sp-wrap { display:flex; flex-direction:column; height:100%; background:#121212; color:#fff; }
+    .sp-top { display:flex; flex:1; overflow:hidden; }
+    .sp-sidebar { width:240px; background:#000; padding:12px; overflow-y:auto; flex-shrink:0; }
+    .sp-logo { display:flex; align-items:center; gap:8px; padding:8px; margin-bottom:16px; }
+    .sp-nav-item { display:flex; align-items:center; gap:12px; padding:8px; border-radius:5px; cursor:pointer; font-size:13.5px; color:#b3b3b3; font-weight:500; transition:all .12s; }
+    .sp-nav-item:hover { color:#fff; }
+    .sp-nav-item.sp-active { color:#fff; }
+    .sp-nav-item svg { width:20px; height:20px; }
+    .sp-main { flex:1; overflow-y:auto; padding:24px; background:linear-gradient(180deg,#2d2d2d 0%,#121212 35%); }
+    .sp-section-title { font-size:20px; font-weight:700; margin-bottom:16px; }
+    .sp-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:16px; margin-bottom:24px; }
+    .sp-card { background:#181818; border-radius:8px; padding:14px; cursor:pointer; transition:background .15s; }
+    .sp-card:hover { background:#282828; }
+    .sp-card-img { width:100%; aspect-ratio:1; border-radius:5px; margin-bottom:12px; background:linear-gradient(135deg,#444,#222); }
+    .sp-card h4 { font-size:13px; font-weight:600; margin-bottom:4px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+    .sp-card p { font-size:12px; color:#b3b3b3; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+    .sp-player { height:76px; background:#181818; border-top:1px solid rgba(255,255,255,.1); display:flex; align-items:center; padding:0 16px; gap:16px; }
+    .sp-player-left { display:flex; align-items:center; gap:10px; width:220px; min-width:180px; }
+    .sp-thumb { width:48px; height:48px; border-radius:4px; background:linear-gradient(135deg,#1DB954,#191414); }
+    .sp-player-center { flex:1; display:flex; flex-direction:column; align-items:center; gap:6px; }
+    .sp-controls { display:flex; align-items:center; gap:16px; }
+    .sp-ctrl-btn { background:none; border:none; color:#b3b3b3; cursor:pointer; width:28px; height:28px; display:flex; align-items:center; justify-content:center; border-radius:50%; transition:color .12s; }
+    .sp-ctrl-btn:hover { color:#fff; }
+    .sp-play-btn { background:#fff; color:#121212!important; width:32px; height:32px; }
+    .sp-play-btn:hover { background:#e0e0e0; transform:scale(1.04); }
+    .sp-progress { width:100%; max-width:400px; height:4px; background:#4a4a4a; border-radius:2px; cursor:pointer; }
+    .sp-progress-fill { height:100%; background:#b3b3b3; border-radius:2px; width:35%; }
+    .sp-vol { display:flex; align-items:center; gap:8px; width:120px; justify-content:flex-end; }
+
+    /* ===== RECYCLE BIN ===== */
+    .rb-wrap { display:flex; flex-direction:column; height:100%; background:#f3f3f3; }
+    .rb-toolbar { padding:8px 12px; border-bottom:1px solid rgba(0,0,0,.08); display:flex; align-items:center; gap:8px; background:#f8f8f8; }
+    .rb-tool-btn { padding:5px 14px; border:1px solid rgba(0,0,0,.15); border-radius:4px; font-size:12px; cursor:pointer; background:#fff; color:#111; transition:all .12s; display:flex; align-items:center; gap:6px; }
+    .rb-tool-btn:hover { background:#e5e5e5; }
+    .rb-content { flex:1; overflow-y:auto; }
+    .rb-header { display:grid; grid-template-columns:2fr 1fr 1fr 1fr; padding:6px 16px; border-bottom:1px solid rgba(0,0,0,.08); font-size:12px; color:#666; font-weight:500; }
+    .rb-row { display:grid; grid-template-columns:2fr 1fr 1fr 1fr; padding:8px 16px; font-size:12.5px; color:#111; border-bottom:1px solid rgba(0,0,0,.04); cursor:pointer; align-items:center; transition:background .1s; }
+    .rb-row:hover { background:rgba(0,0,0,.04); }
+    .rb-row.rb-selected { background:rgba(0,120,212,.1); }
+    .rb-empty { display:flex; flex-direction:column; align-items:center; justify-content:center; height:100%; gap:12px; color:#888; }
+    .rb-empty img { width:80px; height:80px; opacity:.5; }
+
+    /* ===== CONTEXT MENU ===== */
+    #ctx-menu { position:fixed; background:rgba(45,45,45,.97); backdrop-filter:blur(30px); border:1px solid rgba(255,255,255,.12); border-radius:8px; padding:4px; z-index:99000; box-shadow:0 8px 32px rgba(0,0,0,.5); min-width:200px; display:none; }
+    #ctx-menu.open { display:block; }
+    .ctx-item { padding:7px 14px; font-size:12.5px; color:#fff; cursor:pointer; border-radius:5px; transition:background .1s; display:flex; align-items:center; gap:10px; }
+    .ctx-item:hover { background:rgba(255,255,255,.12); }
+    .ctx-sep { height:1px; background:rgba(255,255,255,.1); margin:4px 6px; }
+
+    /* ===== NOTIFICATIONS ===== */
+    #notif-area { position:fixed; bottom:60px; right:12px; display:flex; flex-direction:column; gap:8px; z-index:9500; }
+    .notif { background:rgba(36,36,36,.95); backdrop-filter:blur(30px); border:1px solid rgba(255,255,255,.1); border-radius:10px; padding:14px 16px; color:#fff; width:300px; font-size:13px; box-shadow:0 8px 24px rgba(0,0,0,.4); animation:notif-in .3s ease; display:flex; align-items:flex-start; gap:10px; transition:opacity .5s; }
+    @keyframes notif-in { from{opacity:0;transform:translateX(20px)} to{opacity:1;transform:translateX(0)} }
+    .notif img { width:24px; height:24px; flex-shrink:0; }
+
+    /* ===== CALENDAR ===== */
+    #cal-panel { position:fixed; bottom:56px; right:12px; width:320px; background:rgba(30,30,30,.95); backdrop-filter:blur(60px); border:1px solid rgba(255,255,255,.1); border-radius:12px; padding:20px; color:#fff; z-index:8800; display:none; box-shadow:0 16px 48px rgba(0,0,0,.6); }
+    #cal-panel.open { display:block; }
+
+    /* ===== MISC ===== */
+    ::-webkit-scrollbar { width:6px; height:6px; }
+    ::-webkit-scrollbar-track { background:transparent; }
+    ::-webkit-scrollbar-thumb { background:rgba(0,0,0,.2); border-radius:3px; }
+    ::-webkit-scrollbar-thumb:hover { background:rgba(0,0,0,.3); }
+    .sp-toast { position:fixed; bottom:90px; left:50%; transform:translateX(-50%); background:#1DB954; color:#fff; padding:8px 20px; border-radius:20px; font-size:13px; font-weight:600; z-index:99999; animation:toast-anim .3s ease; pointer-events:none; }
+    @keyframes toast-anim { from{opacity:0;transform:translateX(-50%) translateY(10px)} to{opacity:1;transform:translateX(-50%) translateY(0)} }
+
+    /* ===== GAME LAUNCH ===== */
+    #game-launch-screen {
+      position:fixed; inset:0; z-index:999990; display:none;
+      flex-direction:column; align-items:center; justify-content:center; gap:28px;
+    }
+    #game-launch-screen.show { display:flex; }
+  </style>
+</head>
+<body>
+
+<!-- ========== BOOT SCREEN ========== -->
+<div id="boot-screen">
+  <svg width="72" height="72" viewBox="0 0 88 88" xmlns="http://www.w3.org/2000/svg">
+    <rect x="0" y="0" width="40" height="40" fill="white"/>
+    <rect x="48" y="0" width="40" height="40" fill="white"/>
+    <rect x="0" y="48" width="40" height="40" fill="white"/>
+    <rect x="48" y="48" width="40" height="40" fill="white"/>
+  </svg>
+  <div class="boot-dots">
+    <div class="boot-dot"></div><div class="boot-dot"></div><div class="boot-dot"></div>
+    <div class="boot-dot"></div><div class="boot-dot"></div>
+  </div>
+</div>
+
+<!-- ========== SHUTDOWN / RESTART OVERLAY ========== -->
+<div id="overlay-screen">
+  <svg width="48" height="48" viewBox="0 0 88 88" xmlns="http://www.w3.org/2000/svg" style="opacity:.6">
+    <rect x="0" y="0" width="40" height="40" fill="white"/>
+    <rect x="48" y="0" width="40" height="40" fill="white"/>
+    <rect x="0" y="48" width="40" height="40" fill="white"/>
+    <rect x="48" y="48" width="40" height="40" fill="white"/>
+  </svg>
+  <div id="overlay-msg">Shutting down...</div>
+</div>
+
+<!-- ========== POWER MENU ========== -->
+<div id="power-menu-popup">
+  <div class="pm-item" onclick="doSleep()">
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.75 4.09l-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94 3.17-.09L12 1l1.38 3.01 3.17.08zm3.5 6.91l-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95 2.06.05zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 008.02 2.89z"/></svg>
+    Sleep
+  </div>
+  <div class="pm-item" onclick="doShutdown()">
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 3h-2v10h2V3zm4.83 2.17l-1.42 1.42A6.92 6.92 0 0119 12c0 3.87-3.13 7-7 7A7 7 0 015 12c0-2.28 1.09-4.3 2.79-5.61L6.37 5c-2.11 1.65-3.37 4.2-3.37 7 0 5.52 4.48 10 10 10 5.53 0 10-4.48 10-10 0-2.8-1.25-5.35-3.17-7.17z"/></svg>
+    Shut down
+  </div>
+  <div class="pm-item" onclick="doRestart()">
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/></svg>
+    Restart
+  </div>
+</div>
+
+<!-- ========== GAME LAUNCH SCREEN ========== -->
+<div id="game-launch-screen">
+  <img id="gl-img" src="" style="width:80px;height:80px;object-fit:contain;" alt=""/>
+  <div id="gl-title" style="font-size:22px;font-weight:600;color:#fff;"></div>
+  <div style="display:flex;gap:10px;margin-top:4px;">
+    <div style="width:10px;height:10px;border-radius:50%;background:#fff;animation:bdot 1.6s ease-in-out infinite;animation-delay:0s"></div>
+    <div style="width:10px;height:10px;border-radius:50%;background:#fff;animation:bdot 1.6s ease-in-out infinite;animation-delay:.25s"></div>
+    <div style="width:10px;height:10px;border-radius:50%;background:#fff;animation:bdot 1.6s ease-in-out infinite;animation-delay:.5s"></div>
+  </div>
+  <div id="gl-sub" style="font-size:13px;color:rgba(255,255,255,.5);margin-top:8px;"></div>
+</div>
+
+<!-- ========== DESKTOP ========== -->
+<div id="desktop">
+  <div id="desktop-icons">
+    <div class="desk-icon" ondblclick="openApp('explorer')">
+      <img src="https://img.icons8.com/fluency/96/folder-invoices.png" onerror="this.src='https://img.icons8.com/color/96/folder-invoices.png'" alt=""/>
+      <span>File Explorer</span>
+    </div>
+    <div class="desk-icon" ondblclick="openApp('notepad')">
+      <img src="https://img.icons8.com/fluency/96/notepad.png" onerror="this.src='https://img.icons8.com/color/96/notepad.png'" alt=""/>
+      <span>Notepad</span>
+    </div>
+    <div class="desk-icon" ondblclick="openApp('recycle')">
+      <img src="https://img.icons8.com/fluency/96/full-trash.png" onerror="this.src='https://img.icons8.com/color/96/full-trash.png'" alt=""/>
+      <span>Recycle Bin</span>
+    </div>
+    <div class="desk-icon" ondblclick="openApp('browser')">
+      <img src="https://img.icons8.com/fluency/96/ms-edge-new.png" onerror="this.src='https://img.icons8.com/color/96/ms-edge-new.png'" alt=""/>
+      <span>Microsoft Edge</span>
+    </div>
+    <div class="desk-icon" ondblclick="openApp('roblox')">
+      <img src="https://img.icons8.com/color/96/roblox.png" onerror="this.src='https://www.roblox.com/favicon.ico'" style="border-radius:12px;" alt=""/>
+      <span>Roblox</span>
+    </div>
+    <div class="desk-icon" ondblclick="openApp('minecraft')">
+      <img src="https://img.icons8.com/color/96/minecraft-logo.png" onerror="this.src='https://img.icons8.com/color/96/minecraft.png'" style="border-radius:6px;" alt=""/>
+      <span>Minecraft</span>
+    </div>
+  </div>
+
+  <div id="windows-container"></div>
+
+  <div id="taskbar">
+    <div style="width:80px;"></div>
+    <div id="taskbar-center">
+      <div class="tb-btn" id="start-btn" onclick="toggleStartMenu()" title="Start">
+        <svg width="18" height="18" viewBox="0 0 88 88" fill="none">
+          <rect x="0" y="0" width="40" height="40" rx="4" fill="#F25022"/>
+          <rect x="48" y="0" width="40" height="40" rx="4" fill="#7FBA00"/>
+          <rect x="0" y="48" width="40" height="40" rx="4" fill="#00A4EF"/>
+          <rect x="48" y="48" width="40" height="40" rx="4" fill="#FFB900"/>
+        </svg>
+      </div>
+      <div class="tb-btn" onclick="focusStartSearch()" title="Search">
+        <img src="https://img.icons8.com/fluency/48/search.png" onerror="this.src='https://img.icons8.com/color/48/search.png'" alt="Search"/>
+      </div>
+      <div class="tb-btn" title="Task View">
+        <img src="https://img.icons8.com/fluency/48/task.png" onerror="this.src='https://img.icons8.com/color/48/task.png'" alt="Task View"/>
+      </div>
+      <div class="tb-btn" id="tb-explorer" onclick="openApp('explorer')" title="File Explorer">
+        <img src="https://img.icons8.com/fluency/48/folder-invoices.png" onerror="this.src='https://img.icons8.com/color/48/folder-invoices.png'" alt="Explorer"/>
+      </div>
+      <div class="tb-btn" id="tb-browser" onclick="openApp('browser')" title="Microsoft Edge">
+        <img src="https://img.icons8.com/fluency/48/ms-edge-new.png" onerror="this.src='https://img.icons8.com/color/48/ms-edge-new.png'" alt="Edge"/>
+      </div>
+      <div class="tb-btn" id="tb-store" onclick="openApp('store')" title="Microsoft Store">
+        <img src="https://img.icons8.com/fluency/48/microsoft-store.png" onerror="this.src='https://img.icons8.com/color/48/microsoft-store.png'" alt="Store"/>
+      </div>
+      <div class="tb-btn" id="tb-spotify" onclick="openApp('spotify')" title="Spotify">
+        <img src="https://img.icons8.com/fluency/48/spotify.png" onerror="this.src='https://img.icons8.com/color/48/spotify.png'" alt="Spotify"/>
+      </div>
+      <div class="tb-btn" id="tb-notepad" onclick="openApp('notepad')" title="Notepad">
+        <img src="https://img.icons8.com/fluency/48/notepad.png" onerror="this.src='https://img.icons8.com/color/48/notepad.png'" alt="Notepad"/>
+      </div>
+      <div class="tb-btn" id="tb-paint" onclick="openApp('paint')" title="Paint">
+        <img src="https://img.icons8.com/fluency/48/paint-palette.png" onerror="this.src='https://img.icons8.com/color/48/paint-palette.png'" alt="Paint"/>
+      </div>
+      <div class="tb-btn" id="tb-cmd" onclick="openApp('cmd')" title="Command Prompt">
+        <img src="https://img.icons8.com/fluency/48/console.png" onerror="this.src='https://img.icons8.com/color/48/console.png'" alt="CMD"/>
+      </div>
+      <div class="tb-btn" id="tb-roblox" onclick="openApp('roblox')" title="Roblox">
+        <img src="https://img.icons8.com/color/48/roblox.png" style="border-radius:6px;" alt="Roblox"/>
+      </div>
+      <div class="tb-btn" id="tb-minecraft" onclick="openApp('minecraft')" title="Minecraft">
+        <img src="https://img.icons8.com/color/48/minecraft-logo.png" onerror="this.src='https://img.icons8.com/color/48/minecraft.png'" alt="Minecraft"/>
+      </div>
+    </div>
+    <div id="tray">
+      <div class="tray-btn" title="Network">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="white"><path d="M1 6.4C4.3 3.2 8.9 1 12 1s7.7 2.2 11 5.4l-1.5 1.5C18.4 4.8 15.3 3 12 3S5.6 4.8 3.5 7.9L2 6.4zm11 15.6a2 2 0 110-4 2 2 0 010 4zm-4.5-6.5C8.4 14 10.1 13 12 13s3.6 1 4.5 2.5l-1.5 1.5c-.6-.9-1.8-1.5-3-1.5s-2.4.6-3 1.5L7.5 15.5zm-3-3C5.7 10.8 8.7 9 12 9s6.3 1.8 8.5 3.5l-1.5 1.5C17.3 12.4 14.8 11 12 11s-5.3 1.4-7 3l-1.5-1.5z"/></svg>
+      </div>
+      <div class="tray-btn" title="Volume">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="white"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.8-1-3.3-2.5-4v8c1.5-.7 2.5-2.2 2.5-4zM14 3.2v2.1c2.9.9 5 3.6 5 6.7s-2.1 5.8-5 6.7v2.1c4-.9 7-4.5 7-8.8S18 4.1 14 3.2z"/></svg>
+      </div>
+      <div class="tray-btn" title="Battery">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="white"><path d="M15.67 4H14V2h-4v2H8.33C7.6 4 7 4.6 7 5.33v15.33C7 21.4 7.6 22 8.33 22h7.33c.74 0 1.34-.6 1.34-1.33V5.33C17 4.6 16.4 4 15.67 4zm-2.17 11h-3v-3H8l4-8v5h3l-4 6z"/></svg>
+      </div>
+      <div class="tray-btn" onclick="toggleCalendar()" title="Show calendar">
+        <div id="clock-display">
+          <span id="clock-time" style="font-size:12px;color:#fff;font-weight:400;display:block;text-align:right;"></span>
+          <span id="clock-date" style="font-size:11px;color:rgba(255,255,255,.8);display:block;text-align:right;"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ========== START MENU ========== -->
+<div id="start-menu">
+  <div id="start-inner">
+    <input type="text" id="start-search" placeholder="Search for apps, settings, and documents" oninput="filterApps(this.value)"/>
+    <p class="start-section-title">Pinned</p>
+    <div id="pinned-grid">
+      <div class="pin-app" onclick="openApp('explorer');closeStartMenu()"><img src="https://img.icons8.com/fluency/64/folder-invoices.png" onerror="this.src='https://img.icons8.com/color/64/folder-invoices.png'"/><span>File Explorer</span></div>
+      <div class="pin-app" onclick="openApp('notepad');closeStartMenu()"><img src="https://img.icons8.com/fluency/64/notepad.png" onerror="this.src='https://img.icons8.com/color/64/notepad.png'"/><span>Notepad</span></div>
+      <div class="pin-app" onclick="openApp('browser');closeStartMenu()"><img src="https://img.icons8.com/fluency/64/ms-edge-new.png" onerror="this.src='https://img.icons8.com/color/64/ms-edge-new.png'"/><span>Edge</span></div>
+      <div class="pin-app" onclick="openApp('cmd');closeStartMenu()"><img src="https://img.icons8.com/fluency/64/console.png" onerror="this.src='https://img.icons8.com/color/64/console.png'"/><span>Terminal</span></div>
+      <div class="pin-app" onclick="openApp('paint');closeStartMenu()"><img src="https://img.icons8.com/fluency/64/paint-palette.png" onerror="this.src='https://img.icons8.com/color/64/paint-palette.png'"/><span>Paint</span></div>
+      <div class="pin-app" onclick="openApp('store');closeStartMenu()"><img src="https://img.icons8.com/fluency/64/microsoft-store.png" onerror="this.src='https://img.icons8.com/color/64/microsoft-store.png'"/><span>Store</span></div>
+      <div class="pin-app" onclick="openApp('spotify');closeStartMenu()"><img src="https://img.icons8.com/fluency/64/spotify.png" onerror="this.src='https://img.icons8.com/color/64/spotify.png'"/><span>Spotify</span></div>
+      <div class="pin-app" onclick="openApp('recycle');closeStartMenu()"><img src="https://img.icons8.com/fluency/64/full-trash.png" onerror="this.src='https://img.icons8.com/color/64/full-trash.png'"/><span>Recycle Bin</span></div>
+      <div class="pin-app" onclick="openApp('roblox');closeStartMenu()"><img src="https://img.icons8.com/color/64/roblox.png" style="border-radius:10px;"/><span>Roblox</span></div>
+      <div class="pin-app" onclick="openApp('minecraft');closeStartMenu()"><img src="https://img.icons8.com/color/64/minecraft-logo.png" onerror="this.src='https://img.icons8.com/color/64/minecraft.png'" style="border-radius:6px;"/><span>Minecraft</span></div>
+      <div class="pin-app" onclick="showNotif('Settings','Opening Windows Settings...','https://img.icons8.com/fluency/64/settings.png')"><img src="https://img.icons8.com/fluency/64/settings.png" onerror="this.src='https://img.icons8.com/color/64/settings.png'"/><span>Settings</span></div>
+      <div class="pin-app" onclick="showNotif('Calculator','Launching Calculator...','https://img.icons8.com/fluency/64/calculator.png')"><img src="https://img.icons8.com/fluency/64/calculator.png" onerror="this.src='https://img.icons8.com/color/64/calculator.png'"/><span>Calculator</span></div>
+    </div>
+    <p class="start-section-title">Recommended</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">
+      <div style="display:flex;align-items:center;gap:10px;padding:8px;border-radius:5px;cursor:pointer;background:rgba(255,255,255,.05);" onmouseenter="this.style.background='rgba(255,255,255,.1)'" onmouseleave="this.style.background='rgba(255,255,255,.05)'">
+        <img src="https://img.icons8.com/fluency/32/document.png" onerror="this.src='https://img.icons8.com/color/32/document.png'" style="width:28px;height:28px;" alt=""/>
+        <div><div style="font-size:12px;color:#fff;">Notes.txt</div><div style="font-size:11px;color:rgba(255,255,255,.5);">Recently edited</div></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;padding:8px;border-radius:5px;cursor:pointer;background:rgba(255,255,255,.05);" onmouseenter="this.style.background='rgba(255,255,255,.1)'" onmouseleave="this.style.background='rgba(255,255,255,.05)'">
+        <img src="https://img.icons8.com/fluency/32/folder-invoices.png" onerror="this.src='https://img.icons8.com/color/32/folder-invoices.png'" style="width:28px;height:28px;" alt=""/>
+        <div><div style="font-size:12px;color:#fff;">Documents</div><div style="font-size:11px;color:rgba(255,255,255,.5);">Recently opened</div></div>
+      </div>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:20px;padding-top:12px;border-top:1px solid rgba(255,255,255,.08);">
+      <div style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:6px 8px;border-radius:5px;" onmouseenter="this.style.background='rgba(255,255,255,.08)'" onmouseleave="this.style.background='transparent'">
+        <img src="https://img.icons8.com/fluency/32/user-male-circle.png" onerror="this.src='https://img.icons8.com/color/32/user-male-circle.png'" style="width:26px;height:26px;" alt=""/>
+        <span style="font-size:13px;color:#fff;font-weight:500;">User</span>
+      </div>
+      <div style="display:flex;gap:4px;">
+        <div style="padding:6px 12px;border-radius:5px;font-size:12px;color:rgba(255,255,255,.8);cursor:pointer;display:flex;align-items:center;gap:6px;" onclick="showPowerMenu(event)" onmouseenter="this.style.background='rgba(255,255,255,.08)'" onmouseleave="this.style.background='transparent'">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M13 3h-2v10h2V3zm4.83 2.17l-1.42 1.42A6.92 6.92 0 0119 12c0 3.87-3.13 7-7 7A7 7 0 015 12c0-2.28 1.09-4.3 2.79-5.61L6.37 5c-2.11 1.65-3.37 4.2-3.37 7 0 5.52 4.48 10 10 10 5.53 0 10-4.48 10-10 0-2.8-1.25-5.35-3.17-7.17z"/></svg>
+          Power
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ========== CONTEXT MENU ========== -->
+<div id="ctx-menu">
+  <div class="ctx-item" onclick="showNotif('View','Changing desktop view...','https://img.icons8.com/fluency/32/gallery.png')">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M3 3h4v4H3V3zm0 7h4v4H3v-4zm0 7h4v4H3v-4zm7-14h4v4h-4V3zm0 7h4v4h-4v-4zm0 7h4v4h-4v-4zm7-14h4v4h-4V3zm0 7h4v4h-4v-4zm0 7h4v4h-4v-4z"/></svg>
+    View
+  </div>
+  <div class="ctx-item" onclick="showNotif('Refresh','Refreshing desktop...','https://img.icons8.com/fluency/32/available-updates.png')">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M17.65 6.35A7.958 7.958 0 0012 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0112 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+    Refresh
+  </div>
+  <div class="ctx-sep"></div>
+  <div class="ctx-item" onclick="closeCtxMenu();openApp('notepad')">
+    <img src="https://img.icons8.com/fluency/32/notepad.png" style="width:14px;height:14px;" alt=""/>
+    New &gt; Text Document
+  </div>
+  <div class="ctx-sep"></div>
+  <div class="ctx-item" onclick="showNotif('Settings','Opening Display Settings...','https://img.icons8.com/fluency/32/settings.png')">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
+    Display settings
+  </div>
+</div>
+
+<div id="notif-area"></div>
+<div id="cal-panel"><div id="cal-content"></div></div>
+
+<script>
+(function() {
+
+  /* ============================================================
+     BOOT SEQUENCE
+  ============================================================ */
+  window.addEventListener('load', function() {
+    var boot = document.getElementById('boot-screen');
+    setTimeout(function() {
+      boot.classList.add('hide');
+      setTimeout(function() { boot.style.display = 'none'; }, 900);
+      setTimeout(function() {
+        showNotif('Windows 11', 'Welcome! Double-click icons or use the taskbar.', 'https://img.icons8.com/fluency/32/windows-11.png');
+      }, 400);
+      setTimeout(function() {
+        showNotif('Microsoft Defender', 'Your device is protected.', 'https://img.icons8.com/fluency/32/security-shield-green.png');
+      }, 1800);
+    }, 3200);
+  });
+
+  /* ============================================================
+     POWER MENU / SHUTDOWN / RESTART
+  ============================================================ */
+  var powerMenuOpen = false;
+
+  window.showPowerMenu = function(e) {
+    if (e) e.stopPropagation();
+    powerMenuOpen = !powerMenuOpen;
+    document.getElementById('power-menu-popup').classList.toggle('show', powerMenuOpen);
+  };
+
+  window.doSleep = function() {
+    hidePowerMenu();
+    closeStartMenu();
+    var os = document.getElementById('overlay-screen');
+    document.getElementById('overlay-msg').textContent = 'Going to sleep...';
+    os.style.background = '#000';
+    os.classList.add('show');
+    // Wake on click
+    os.onclick = function() { os.classList.remove('show'); os.onclick = null; };
+  };
+
+  window.doShutdown = function() {
+    hidePowerMenu();
+    closeStartMenu();
+    var os = document.getElementById('overlay-screen');
+    document.getElementById('overlay-msg').textContent = 'Shutting down...';
+    os.style.background = '#000';
+    os.classList.add('show');
+    setTimeout(function() {
+      document.getElementById('overlay-msg').textContent = '';
+      // stays black — simulates off
+    }, 2500);
+  };
+
+  window.doRestart = function() {
+    hidePowerMenu();
+    closeStartMenu();
+    var os = document.getElementById('overlay-screen');
+    document.getElementById('overlay-msg').textContent = 'Restarting...';
+    os.classList.add('show');
+    setTimeout(function() {
+      os.classList.remove('show');
+      // Show boot screen again
+      var boot = document.getElementById('boot-screen');
+      boot.style.display = 'flex';
+      boot.style.opacity = '1';
+      boot.classList.remove('hide');
+      setTimeout(function() {
+        boot.classList.add('hide');
+        setTimeout(function() { boot.style.display = 'none'; }, 900);
+      }, 3200);
+    }, 1500);
+  };
+
+  function hidePowerMenu() {
+    powerMenuOpen = false;
+    document.getElementById('power-menu-popup').classList.remove('show');
+  }
+
+  document.addEventListener('click', function(e) {
+    if (powerMenuOpen && !e.target.closest('#power-menu-popup') && !e.target.closest('#start-inner')) {
+      hidePowerMenu();
+    }
+  });
+
+  /* ============================================================
+     WINDOW MANAGER
+  ============================================================ */
+  var zCounter = 100;
+  var openWindows = {};
+
+  function createWindow(id, title, iconUrl, contentHtml, opts) {
+    opts = opts || {};
+    var existing = document.getElementById('win-' + id);
+    if (existing) {
+      if (existing.classList.contains('minimized')) existing.classList.remove('minimized');
+      bringToFront(id);
+      return existing;
+    }
+    var w = opts.w || 900, h = opts.h || 600;
+    var x = opts.x || (Math.random() * (window.innerWidth - w - 60) + 30);
+    var y = opts.y || (Math.random() * (window.innerHeight - h - 80) + 30);
+    var theme = opts.theme || 'light';
+    var win = document.createElement('div');
+    win.className = 'win win-' + theme + ' focused';
+    win.id = 'win-' + id;
+    win.style.cssText = 'left:'+x+'px;top:'+y+'px;width:'+w+'px;height:'+h+'px;z-index:'+(++zCounter);
+    win.innerHTML =
+      '<div class="win-bar" id="bar-'+id+'">' +
+        '<img class="win-icon" src="'+iconUrl+'" alt=""/>' +
+        '<span class="win-title-text">'+title+'</span>' +
+        '<div class="win-btns">' +
+          '<div class="wbtn min" onclick="minimizeWin(\''+id+'\')" title="Minimize"><svg width="10" height="10" viewBox="0 0 10 1"><rect width="10" height="1" fill="currentColor"/></svg></div>' +
+          '<div class="wbtn max" onclick="toggleMaxWin(\''+id+'\')" title="Maximize"><svg width="10" height="10" viewBox="0 0 10 10"><rect x="0" y="0" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1"/></svg></div>' +
+          '<div class="wbtn cls" onclick="closeWin(\''+id+'\')" title="Close"><svg width="10" height="10" viewBox="0 0 10 10"><line x1="0" y1="0" x2="10" y2="10" stroke="currentColor" stroke-width="1.3"/><line x1="10" y1="0" x2="0" y2="10" stroke="currentColor" stroke-width="1.3"/></svg></div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="win-body" id="body-'+id+'">'+contentHtml+'</div>';
+    document.getElementById('windows-container').appendChild(win);
+    makeDraggable(win, document.getElementById('bar-' + id));
+    win.addEventListener('mousedown', function() { bringToFront(id); });
+    openWindows[id] = { minimized: false, maxed: false, prev: {} };
+    var tbBtn = document.getElementById('tb-' + id);
+    if (tbBtn) tbBtn.classList.add('tb-active');
+    return win;
+  }
+
+  window.createWindow = createWindow;
+
+  function bringToFront(id) {
+    var win = document.getElementById('win-' + id);
+    if (!win) return;
+    win.style.zIndex = ++zCounter;
+    document.querySelectorAll('.win').forEach(function(w) { w.classList.remove('focused'); });
+    win.classList.add('focused');
+  }
+  window.bringToFront = bringToFront;
+
+  window.closeWin = function(id) {
+    var win = document.getElementById('win-' + id);
+    if (win) win.remove();
+    delete openWindows[id];
+    var tbBtn = document.getElementById('tb-' + id);
+    if (tbBtn) tbBtn.classList.remove('tb-active');
+  };
+
+  window.minimizeWin = function(id) {
+    var win = document.getElementById('win-' + id);
+    if (win) win.classList.toggle('minimized');
+  };
+
+  window.toggleMaxWin = function(id) {
+    var win = document.getElementById('win-' + id);
+    if (!win) return;
+    var state = openWindows[id];
+    if (state.maxed) {
+      win.style.left = state.prev.left; win.style.top = state.prev.top;
+      win.style.width = state.prev.width; win.style.height = state.prev.height;
+      state.maxed = false;
+    } else {
+      state.prev = { left: win.style.left, top: win.style.top, width: win.style.width, height: win.style.height };
+      win.style.left = '0'; win.style.top = '0';
+      win.style.width = '100vw'; win.style.height = 'calc(100vh - 48px)';
+      state.maxed = true;
+    }
+  };
+
+  function makeDraggable(win, bar) {
+    var dragging = false, ox = 0, oy = 0;
+    bar.addEventListener('mousedown', function(e) {
+      if (e.target.closest('.win-btns')) return;
+      dragging = true; ox = e.clientX - win.offsetLeft; oy = e.clientY - win.offsetTop;
+      bar.style.cursor = 'grabbing'; e.preventDefault();
+    });
+    document.addEventListener('mousemove', function(e) {
+      if (!dragging) return;
+      var nx = e.clientX - ox, ny = e.clientY - oy;
+      nx = Math.max(0, Math.min(nx, window.innerWidth - win.offsetWidth));
+      ny = Math.max(0, Math.min(ny, window.innerHeight - 48 - 36));
+      win.style.left = nx + 'px'; win.style.top = ny + 'px';
+    });
+    document.addEventListener('mouseup', function() { dragging = false; bar.style.cursor = ''; });
+  }
+
+  /* ============================================================
+     FILE EXPLORER
+  ============================================================ */
+  var fsTree = {
+    'This PC': {
+      'Desktop': { type:'folder', children: { 'Wallpapers': { type:'folder', children:{} }, 'readme.txt': { type:'file', ext:'txt' } } },
+      'Documents': { type:'folder', children: { 'Work': { type:'folder', children: { 'report.docx': { type:'file', ext:'docx' }, 'budget.xlsx': { type:'file', ext:'xlsx' } } }, 'Personal': { type:'folder', children:{} }, 'notes.txt': { type:'file', ext:'txt' } } },
+      'Downloads': { type:'folder', children: { 'installer.exe': { type:'file', ext:'exe' }, 'photo.jpg': { type:'file', ext:'jpg' }, 'archive.zip': { type:'file', ext:'zip' } } },
+      'Pictures': { type:'folder', children: { 'Camera Roll': { type:'folder', children:{} }, 'Screenshots': { type:'folder', children:{} } } },
+      'Music': { type:'folder', children: { 'Playlist.m3u': { type:'file', ext:'m3u' } } },
+      'Videos': { type:'folder', children:{} },
+      'C: Local Disk': { type:'folder', children: { 'Windows': { type:'folder', children:{} }, 'Program Files': { type:'folder', children: { 'Microsoft': { type:'folder', children:{} }, 'Spotify': { type:'folder', children:{} }, 'Roblox': { type:'folder', children: { 'RobloxPlayerBeta.exe': { type:'file', ext:'exe' } } } } }, 'Users': { type:'folder', children:{ '19kon': { type:'folder', children:{ 'AppData': { type:'folder', children:{} } } } } } } }
+    }
+  };
+  var extIcons = {
+    folder: 'https://img.icons8.com/fluency/96/folder-invoices.png',
+    txt: 'https://img.icons8.com/fluency/96/txt.png',
+    docx: 'https://img.icons8.com/fluency/96/word.png',
+    xlsx: 'https://img.icons8.com/fluency/96/excel.png',
+    exe: 'https://img.icons8.com/fluency/96/exe.png',
+    jpg: 'https://img.icons8.com/fluency/96/image.png',
+    png: 'https://img.icons8.com/fluency/96/image.png',
+    zip: 'https://img.icons8.com/fluency/96/zip.png',
+    m3u: 'https://img.icons8.com/fluency/96/music.png',
+    default: 'https://img.icons8.com/fluency/96/document.png'
+  };
+  function getIcon(name, type) {
+    if (type === 'folder') return extIcons.folder;
+    var ext = name.split('.').pop().toLowerCase();
+    return extIcons[ext] || extIcons.default;
+  }
+  var explorerPath = ['This PC'];
+
+  window.openExplorer = function() {
+    createWindow('explorer', 'File Explorer', 'https://img.icons8.com/fluency/32/folder-invoices.png',
+      '<div class="fe-wrap"><div class="fe-sidebar" id="fe-sidebar"></div>' +
+      '<div class="fe-main"><div class="fe-toolbar">' +
+      '<button class="fe-tb-btn" onclick="feNav(-1)">←</button>' +
+      '<button class="fe-tb-btn" onclick="feNav(1)">→</button>' +
+      '<button class="fe-tb-btn" onclick="feUp()">↑</button>' +
+      '<input class="fe-addr" id="fe-addr" value="This PC" readonly/>' +
+      '<button class="fe-tb-btn" onclick="feRefresh()">↻</button>' +
+      '</div><div class="fe-files" id="fe-files"></div></div></div>',
+      { w: 900, h: 560 });
+    setTimeout(function() { renderFeSidebar(); renderFeFiles(); }, 50);
+  };
+
+  function renderFeSidebar() {
+    var el = document.getElementById('fe-sidebar');
+    if (!el) return;
+    var items = [
+      { label:'Quick access', icon:'https://img.icons8.com/fluency/32/bookmark-ribbon.png', path:['This PC'] },
+      { label:'Desktop', icon:'https://img.icons8.com/fluency/32/monitor.png', path:['This PC','Desktop'] },
+      { label:'Documents', icon:'https://img.icons8.com/fluency/32/documents.png', path:['This PC','Documents'] },
+      { label:'Downloads', icon:'https://img.icons8.com/fluency/32/download.png', path:['This PC','Downloads'] },
+      { label:'Pictures', icon:'https://img.icons8.com/fluency/32/image.png', path:['This PC','Pictures'] },
+      { label:'Music', icon:'https://img.icons8.com/fluency/32/music.png', path:['This PC','Music'] },
+      { label:'Videos', icon:'https://img.icons8.com/fluency/32/retro-tv.png', path:['This PC','Videos'] },
+      { label:'This PC', icon:'https://img.icons8.com/fluency/32/computer.png', path:['This PC'] },
+      { label:'C: Local Disk', icon:'https://img.icons8.com/fluency/32/hdd.png', path:['This PC','C: Local Disk'] }
+    ];
+    el.innerHTML = items.map(function(i) {
+      return '<div class="fe-sitem" onclick=\'feGoTo('+JSON.stringify(i.path)+')\'>'+
+        '<img src="'+i.icon+'" onerror="this.src=\'https://img.icons8.com/color/32/folder.png\'"/>'+i.label+'</div>';
+    }).join('');
+  }
+
+  window.feGoTo = function(path) { explorerPath = path; renderFeFiles(); };
+  window.feUp = function() { if (explorerPath.length > 1) { explorerPath.pop(); renderFeFiles(); } };
+  window.feRefresh = function() { renderFeFiles(); };
+  window.feNav = function() {};
+
+  function renderFeFiles() {
+    var addr = document.getElementById('fe-addr');
+    var filesEl = document.getElementById('fe-files');
+    if (!addr || !filesEl) return;
+    addr.value = explorerPath.join(' > ');
+    var node = fsTree;
+    for (var i = 0; i < explorerPath.length; i++) {
+      var seg = explorerPath[i];
+      if (node[seg]) node = node[seg];
+      else if (node.children && node.children[seg]) node = node.children[seg];
+    }
+    var children = explorerPath.length === 1 ? fsTree['This PC'] : (node.children || node);
+    filesEl.innerHTML = Object.entries(children).map(function(entry) {
+      var name = entry[0], info = entry[1];
+      var type = info.type || 'folder';
+      var icon = getIcon(name, type);
+      var action = type === 'folder' ? "feOpen('"+name+"')" : "openFileAction('"+name+"')";
+      return '<div class="fe-file" ondblclick="'+action+'"><img src="'+icon+'" onerror="this.src=\'https://img.icons8.com/color/96/document.png\'" alt=""/><span>'+name+'</span></div>';
+    }).join('');
+  }
+
+  window.feOpen = function(name) { explorerPath.push(name); renderFeFiles(); };
+  window.openFileAction = function(name) {
+    var ext = name.split('.').pop().toLowerCase();
+    if (ext === 'txt') openApp('notepad');
+    else showNotif('File Explorer', 'Opening ' + name + '...', 'https://img.icons8.com/fluency/32/document.png');
+  };
+
+  /* ============================================================
+     NOTEPAD
+  ============================================================ */
+  window.openNotepad = function() {
+    var saved = localStorage.getItem('np_content') || '';
+    createWindow('notepad', 'Notepad', 'https://img.icons8.com/fluency/32/notepad.png',
+      '<div class="np-wrap">' +
+      '<div class="np-menu">' +
+        '<button class="np-menu-btn" onclick="toggleNpMenu(\'file\')">File</button>' +
+        '<div class="np-dropdown" id="np-file">' +
+          '<div class="np-ditem" onclick="npNew()">New <span style="float:right;color:#888">Ctrl+N</span></div>' +
+          '<div class="np-ditem" onclick="npSave()">Save <span style="float:right;color:#888">Ctrl+S</span></div>' +
+          '<div class="np-ditem" onclick="npSaveAs()">Save As...</div>' +
+          '<div style="height:1px;background:#eee;margin:4px 0;"></div>' +
+          '<div class="np-ditem" onclick="closeWin(\'notepad\')">Exit</div>' +
+        '</div>' +
+        '<button class="np-menu-btn" onclick="toggleNpMenu(\'edit\')">Edit</button>' +
+        '<div class="np-dropdown" id="np-edit">' +
+          '<div class="np-ditem" onclick="npUndo()">Undo <span style="float:right;color:#888">Ctrl+Z</span></div>' +
+          '<div style="height:1px;background:#eee;margin:4px 0;"></div>' +
+          '<div class="np-ditem" onclick="npSelectAll()">Select All <span style="float:right;color:#888">Ctrl+A</span></div>' +
+        '</div>' +
+        '<button class="np-menu-btn" onclick="toggleNpMenu(\'view\')">View</button>' +
+        '<div class="np-dropdown" id="np-view">' +
+          '<div class="np-ditem" onclick="npWordWrap()">Word Wrap</div>' +
+          '<div class="np-ditem" onclick="npZoomIn()">Zoom In</div>' +
+          '<div class="np-ditem" onclick="npZoomOut()">Zoom Out</div>' +
+        '</div>' +
+      '</div>' +
+      '<textarea class="np-textarea" id="np-text" placeholder="Start typing..." spellcheck="true" oninput="npAutoSave()" onkeydown="npKeyDown(event)">'+saved+'</textarea>' +
+      '<div class="np-status" id="np-status">Ln 1, Col 1 &nbsp;|&nbsp; UTF-8 &nbsp;|&nbsp; Windows (CRLF)</div>' +
+      '</div>',
+      { w: 700, h: 520 });
+    setTimeout(function() {
+      var ta = document.getElementById('np-text');
+      if (ta) { ta.addEventListener('keyup', updateNpStatus); ta.addEventListener('click', updateNpStatus); }
+    }, 50);
+  };
+
+  window.toggleNpMenu = function(id) {
+    document.querySelectorAll('.np-dropdown').forEach(function(d) {
+      d.classList.toggle('open', d.id === 'np-' + id && !d.classList.contains('open'));
+    });
+  };
+  window.npAutoSave = function() { var ta = document.getElementById('np-text'); if (ta) localStorage.setItem('np_content', ta.value); };
+  window.npSave = function() { npAutoSave(); closeNpMenus(); showNotif('Notepad', 'File saved!', 'https://img.icons8.com/fluency/32/notepad.png'); };
+  window.npSaveAs = function() {
+    var ta = document.getElementById('np-text'); if (!ta) return;
+    var blob = new Blob([ta.value], { type:'text/plain' });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'notes.txt'; a.click();
+    closeNpMenus();
+  };
+  window.npNew = function() {
+    if (confirm('Save changes?')) npSave();
+    var ta = document.getElementById('np-text');
+    if (ta) { ta.value = ''; localStorage.removeItem('np_content'); }
+    closeNpMenus();
+  };
+  window.npUndo = function() { document.getElementById('np-text')?.focus(); document.execCommand('undo'); closeNpMenus(); };
+  window.npSelectAll = function() { var ta = document.getElementById('np-text'); if (ta) ta.select(); closeNpMenus(); };
+  window.npWordWrap = function() { var ta = document.getElementById('np-text'); if (ta) ta.style.whiteSpace = ta.style.whiteSpace==='nowrap'?'pre-wrap':'nowrap'; closeNpMenus(); };
+  window.npZoomIn = function() { var ta = document.getElementById('np-text'); if (ta) ta.style.fontSize = (parseFloat(getComputedStyle(ta).fontSize)+1)+'px'; closeNpMenus(); };
+  window.npZoomOut = function() { var ta = document.getElementById('np-text'); if (ta) ta.style.fontSize = (parseFloat(getComputedStyle(ta).fontSize)-1)+'px'; closeNpMenus(); };
+  function closeNpMenus() { document.querySelectorAll('.np-dropdown').forEach(function(d) { d.classList.remove('open'); }); }
+  window.npKeyDown = function(e) {
+    if (e.ctrlKey && e.key === 's') { e.preventDefault(); npSave(); }
+    if (e.ctrlKey && e.key === 'n') { e.preventDefault(); npNew(); }
+  };
+  function updateNpStatus() {
+    var ta = document.getElementById('np-text'), st = document.getElementById('np-status');
+    if (!ta || !st) return;
+    var lines = ta.value.substr(0, ta.selectionStart).split('\n');
+    st.innerHTML = 'Ln '+lines.length+', Col '+(lines[lines.length-1].length+1)+'&nbsp;|&nbsp; UTF-8 &nbsp;|&nbsp; Windows (CRLF)';
+  }
+
+  /* ============================================================
+     BROWSER — with smart iframe detection
+  ============================================================ */
+  // Sites that are known to block iframes
+  var blockedDomains = [
+    'google.com','google.ru','google.co',
+    'youtube.com','twitter.com','x.com',
+    'facebook.com','instagram.com','tiktok.com',
+    'amazon.com','netflix.com','twitch.tv',
+    'yandex.com','yandex.ru'
+  ];
+  // Sites that tend to work in iframes
+  var iframeFriendly = ['duckduckgo.com','bing.com','wikipedia.org','wikimedia.org','openstreetmap.org'];
+
+  function isDomainBlocked(url) {
+    return blockedDomains.some(function(d) { return url.indexOf(d) !== -1; });
+  }
+  function isDomainFriendly(url) {
+    return iframeFriendly.some(function(d) { return url.indexOf(d) !== -1; });
+  }
+
+  var brHistory = ['https://www.bing.com'], brHPos = 0;
+  var brCheckTimer = null;
+
+  window.openBrowser = function() {
+    createWindow('browser', 'Microsoft Edge', 'https://img.icons8.com/fluency/32/ms-edge-new.png',
+      '<div class="br-wrap">' +
+        '<div class="br-bar">' +
+          '<button class="br-nav-btn" onclick="brNav(-1)" title="Back">←</button>' +
+          '<button class="br-nav-btn" onclick="brNav(1)" title="Forward">→</button>' +
+          '<button class="br-nav-btn" onclick="brRefresh()" title="Refresh">↻</button>' +
+          '<button class="br-nav-btn" onclick="brHome()" title="Home">⌂</button>' +
+          '<input class="br-url" id="br-url" value="https://www.bing.com" onkeydown="brGo(event)" placeholder="Search or enter URL..."/>' +
+          '<button class="br-nav-btn" style="color:#0067c0;font-size:18px;" onclick="brGo({key:\'Enter\'})">▶</button>' +
+        '</div>' +
+        '<div style="position:relative;flex:1;display:flex;flex-direction:column;">' +
+          '<div id="br-loading" class="br-loading" style="display:none;">' +
+            '<div class="br-loading-spinner"></div>' +
+            '<div style="font-size:13px;color:#555;" id="br-loading-txt">Loading...</div>' +
+          '</div>' +
+          '<iframe id="br-iframe" class="br-iframe" src="https://www.bing.com" onload="brLoaded()" style="display:block;"></iframe>' +
+          '<div id="br-blocked" class="br-blocked">' +
+            '<img id="br-blocked-icon" src="https://img.icons8.com/fluency/96/ms-edge-new.png" alt=""/>' +
+            '<h3>Can\'t display this page</h3>' +
+            '<p id="br-blocked-msg">This website doesn\'t allow embedding. Open it in a real browser tab to view it.</p>' +
+            '<div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;">' +
+              '<button onclick="brOpenExternal()" style="padding:8px 22px;background:#0067c0;color:#fff;border:none;border-radius:20px;cursor:pointer;font-size:13px;">Open in New Tab ↗</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+      '</div>',
+      { w: 1000, h: 640 });
+    setTimeout(function() { brNavigateTo('https://www.bing.com', false); }, 100);
+  };
+
+  function brNavigateTo(url, addHistory) {
+    if (!url) return;
+    if (!url.startsWith('http')) url = 'https://' + url;
+    var urlInput = document.getElementById('br-url');
+    if (urlInput) urlInput.value = url;
+
+    var iframe = document.getElementById('br-iframe');
+    var blocked = document.getElementById('br-blocked');
+    var loading = document.getElementById('br-loading');
+    if (!iframe) return;
+
+    if (addHistory !== false) {
+      brHistory = brHistory.slice(0, brHPos + 1);
+      brHistory.push(url); brHPos = brHistory.length - 1;
+    }
+
+    // Clear any existing timer
+    if (brCheckTimer) clearTimeout(brCheckTimer);
+
+    // Hide blocked overlay
+    if (blocked) blocked.classList.remove('show');
+
+    // Check if this domain is known to block iframes
+    if (isDomainBlocked(url)) {
+      iframe.style.display = 'none';
+      if (loading) loading.style.display = 'none';
+      if (blocked) {
+        // Customize message per site
+        var msg = document.getElementById('br-blocked-msg');
+        var icon = document.getElementById('br-blocked-icon');
+        if (url.indexOf('google') !== -1) {
+          if (msg) msg.textContent = 'Google blocks embedding for security. Click below to open it in your real browser.';
+          if (icon) icon.src = 'https://www.google.com/favicon.ico';
+        } else if (url.indexOf('yandex') !== -1) {
+          if (msg) msg.textContent = 'Yandex blocks embedding. Click below to open it in your real browser.';
+          if (icon) icon.src = 'https://yandex.com/favicon.ico';
+        } else if (url.indexOf('youtube') !== -1) {
+          if (msg) msg.textContent = 'YouTube blocks embedding. Click below to open it in your real browser.';
+          if (icon) icon.src = 'https://www.youtube.com/favicon.ico';
+        } else {
+          if (msg) msg.textContent = 'This site blocks embedding. Open it in a new tab.';
+          if (icon) icon.src = 'https://img.icons8.com/fluency/96/ms-edge-new.png';
+        }
+        blocked.classList.add('show');
+      }
+      return;
+    }
+
+    // Show loading
+    if (loading) { loading.style.display = 'flex'; document.getElementById('br-loading-txt').textContent = 'Loading ' + url + '...'; }
+    iframe.style.display = 'block';
+    iframe.src = url;
+
+    // After 5s, check if iframe loaded or is blocked
+    brCheckTimer = setTimeout(function() {
+      var loaded = false;
+      try {
+        // Try to access contentDocument — throws if cross-origin page loaded
+        var cd = iframe.contentDocument;
+        if (cd && (cd.body === null || cd.body.innerHTML === '')) loaded = false;
+        else loaded = true;
+      } catch(ex) {
+        // Cross-origin means page DID load (normal case for external sites)
+        loaded = true;
+      }
+      if (loading) loading.style.display = 'none';
+      if (!loaded && blocked) {
+        iframe.style.display = 'none';
+        var msg2 = document.getElementById('br-blocked-msg');
+        var icon2 = document.getElementById('br-blocked-icon');
+        if (msg2) msg2.textContent = 'This website could not be loaded in the browser. Try opening it in a new tab.';
+        if (icon2) icon2.src = 'https://img.icons8.com/fluency/96/ms-edge-new.png';
+        blocked.classList.add('show');
+      }
+    }, 5000);
+  }
+
+  window.brGo = function(e) {
+    if (e.key !== 'Enter') return;
+    var url = document.getElementById('br-url')?.value.trim();
+    if (!url) return;
+    if (!url.startsWith('http') && !url.startsWith('//')) {
+      // If it looks like a search query, use Bing search
+      if (!url.includes('.') || url.includes(' ')) {
+        url = 'https://www.bing.com/search?q=' + encodeURIComponent(url);
+      } else {
+        url = 'https://' + url;
+      }
+    }
+    brNavigateTo(url, true);
+  };
+
+  window.brNav = function(dir) {
+    brHPos = Math.max(0, Math.min(brHistory.length - 1, brHPos + dir));
+    brNavigateTo(brHistory[brHPos], false);
+  };
+
+  window.brRefresh = function() {
+    var url = brHistory[brHPos] || 'https://www.bing.com';
+    var iframe = document.getElementById('br-iframe');
+    var blocked = document.getElementById('br-blocked');
+    if (blocked) blocked.classList.remove('show');
+    if (iframe) { iframe.style.display = 'block'; iframe.src = url; }
+  };
+
+  window.brHome = function() { brNavigateTo('https://www.bing.com', true); };
+
+  window.brLoaded = function() {
+    var loading = document.getElementById('br-loading');
+    if (loading) loading.style.display = 'none';
+    if (brCheckTimer) clearTimeout(brCheckTimer);
+  };
+
+  window.brOpenExternal = function() {
+    var url = document.getElementById('br-url')?.value;
+    if (url) window.open(url, '_blank');
+  };
+
+  /* ============================================================
+     COMMAND PROMPT — extended real commands
+  ============================================================ */
+  var cmdFiles = ['notes.txt','budget.xlsx','report.docx','photo.jpg','installer.exe','readme.md','archive.zip'];
+  var cmdHistoryArr = [];
+  var cmdHistPos = -1;
+  var cmdDir = 'C:\\Users\\User';
+  var cmdEnv = { PATH: 'C:\\Windows\\system32;C:\\Windows;C:\\Windows\\System32\\Wbem', COMPUTERNAME: 'DESKTOP-WIN11', USERNAME: 'User', OS: 'Windows_NT', PROCESSOR_ARCHITECTURE: 'AMD64', SystemRoot: 'C:\\Windows', TEMP: 'C:\\Users\\User\\AppData\\Local\\Temp' };
+
+  window.openCmd = function() {
+    createWindow('cmd', 'Command Prompt', 'https://img.icons8.com/fluency/32/console.png',
+      '<div class="cmd-wrap">' +
+        '<div class="cmd-out" id="cmd-out">Microsoft Windows [Version 11.0.22631.3737]\n(c) Microsoft Corporation. All rights reserved.\n\n</div>' +
+        '<div class="cmd-line">' +
+          '<span class="cmd-prompt" id="cmd-prompt">'+cmdDir+'&gt;</span>' +
+          '<input class="cmd-input" id="cmd-in" onkeydown="cmdKey(event)" autofocus spellcheck="false"/>' +
+        '</div>' +
+      '</div>',
+      { w: 720, h: 460, theme: 'dark' });
+    setTimeout(function() { document.getElementById('cmd-in')?.focus(); }, 100);
+  };
+
+  window.cmdKey = function(e) {
+    if (e.key === 'Enter') {
+      var input = document.getElementById('cmd-in'); if (!input) return;
+      var cmd = input.value.trim();
+      if (cmd) { cmdHistoryArr.unshift(cmd); cmdHistPos = -1; }
+      cmdExec(cmd); input.value = '';
+    } else if (e.key === 'ArrowUp') {
+      cmdHistPos = Math.min(cmdHistPos + 1, cmdHistoryArr.length - 1);
+      document.getElementById('cmd-in').value = cmdHistoryArr[cmdHistPos] || '';
+      e.preventDefault();
+    } else if (e.key === 'ArrowDown') {
+      cmdHistPos = Math.max(cmdHistPos - 1, -1);
+      document.getElementById('cmd-in').value = cmdHistPos >= 0 ? cmdHistoryArr[cmdHistPos] : '';
+      e.preventDefault();
+    } else if (e.key === 'Tab') {
+      e.preventDefault(); // prevent focus change
+    }
+  };
+
+  function cmdPrint(text) {
+    var out = document.getElementById('cmd-out'); if (!out) return;
+    out.innerHTML += text + '\n'; out.scrollTop = out.scrollHeight;
+  }
+  function escHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+  function cmdExec(raw) {
+    var out = document.getElementById('cmd-out'); if (!out) return;
+    out.innerHTML += '<span style="color:#fff"><span style="color:#aaa">'+escHtml(cmdDir)+'&gt;</span> '+escHtml(raw)+'</span>\n';
+    if (!raw) return;
+    var parts = raw.trim().split(/\s+/);
+    var cmd = parts[0].toLowerCase();
+    var arg1 = parts[1] || '';
+    var args = parts.slice(1).join(' ');
+    var now = new Date();
+
+    switch(cmd) {
+      case 'help':
+        cmdPrint('For more information on a specific command, type HELP command-name\n' +
+          'ASSOC      ATTRIB     CALL       CD         CHKDSK     CLS\n' +
+          'COPY       DATE       DEL        DIR        ECHO       EXIT\n' +
+          'FIND       FOR        GOTO       HELP       HOSTNAME   IPCONFIG\n' +
+          'MD         MKDIR      MOVE       NET        NETSTAT    PATH\n' +
+          'PING       RD         REN        RMDIR      SET        SHUTDOWN\n' +
+          'SYSTEMINFO TASKLIST   TASKKILL   TIME       TITLE      TREE\n' +
+          'TYPE       VER        VOL        WHERE      WHOAMI     XCOPY');
+        break;
+
+      case 'cls': out.innerHTML = ''; break;
+
+      case 'dir':
+        var target = args || cmdDir;
+        cmdPrint(' Volume in drive C has no label.\n Volume Serial Number is A4B2-9F31\n\n Directory of ' + target + '\n\n' +
+          now.toLocaleDateString('en-US') + '  ' + now.toLocaleTimeString('en-US',{hour12:false}) + '    <DIR>          .\n' +
+          now.toLocaleDateString('en-US') + '  ' + now.toLocaleTimeString('en-US',{hour12:false}) + '    <DIR>          ..\n' +
+          cmdFiles.map(function(f) {
+            var size = (Math.floor(Math.random()*999000)+100).toString().padStart(12);
+            return now.toLocaleDateString('en-US')+'  '+now.toLocaleTimeString('en-US',{hour12:false})+'    '+size+' '+f;
+          }).join('\n') +
+          '\n               '+cmdFiles.length+' File(s)      2,457,600 bytes\n               2 Dir(s)  237,109,248,000 bytes free');
+        break;
+
+      case 'echo':
+        if (!args) cmdPrint('ECHO is on.');
+        else cmdPrint(args);
+        break;
+
+      case 'ver': cmdPrint('Microsoft Windows [Version 11.0.22631.3737]'); break;
+
+      case 'date': cmdPrint('The current date is: ' + now.toLocaleDateString('en-US',{weekday:'short',month:'2-digit',day:'2-digit',year:'numeric'})); break;
+
+      case 'time': cmdPrint('The current time is: ' + now.toLocaleTimeString('en-US',{hour12:false})); break;
+
+      case 'whoami': cmdPrint('desktop-win11\\user'); break;
+
+      case 'hostname': cmdPrint('DESKTOP-WIN11'); break;
+
+      case 'ipconfig':
+        if (arg1 === '/all') {
+          cmdPrint('Windows IP Configuration\n\n   Host Name . . . . . . . . . . . . : DESKTOP-WIN11\n   Primary Dns Suffix  . . . . . . . :\n   Node Type . . . . . . . . . . . . : Hybrid\n   IP Routing Enabled. . . . . . . . : No\n   WINS Proxy Enabled. . . . . . . . : No\n\nEthernet adapter Ethernet:\n   Connection-specific DNS Suffix  . :\n   Description . . . . . . . . . . . : Realtek PCIe GBE Family Controller\n   Physical Address. . . . . . . . . : A4-B1-C2-D3-E4-F5\n   DHCP Enabled. . . . . . . . . . . : Yes\n   Autoconfiguration Enabled . . . . : Yes\n   IPv4 Address. . . . . . . . . . . : 192.168.1.100\n   Subnet Mask . . . . . . . . . . . : 255.255.255.0\n   Default Gateway . . . . . . . . . : 192.168.1.1\n   DNS Servers . . . . . . . . . . . : 8.8.8.8\n                                       8.8.4.4\n   NetBIOS over Tcpip. . . . . . . . : Enabled');
+        } else {
+          cmdPrint('Ethernet adapter Ethernet:\n   Connection-specific DNS Suffix  . :\n   IPv4 Address. . . . . . . . . . . : 192.168.1.100\n   Subnet Mask . . . . . . . . . . . : 255.255.255.0\n   Default Gateway . . . . . . . . . : 192.168.1.1');
+        }
+        break;
+
+      case 'ping':
+        if (!arg1) { cmdPrint("Usage: ping <hostname>"); break; }
+        var pingHost = arg1;
+        cmdPrint('Pinging ' + pingHost + ' with 32 bytes of data:');
+        var pingTimes = [11,12,10,11].map(function(t) { return t + Math.floor(Math.random()*5); });
+        pingTimes.forEach(function(t) { cmdPrint('Reply from 142.250.185.14: bytes=32 time='+t+'ms TTL=55'); });
+        cmdPrint('\nPing statistics for ' + pingHost + ':\n    Packets: Sent = 4, Received = 4, Lost = 0 (0% loss),\nApproximate round trip times in milli-seconds:\n    Minimum = '+Math.min(...pingTimes)+'ms, Maximum = '+Math.max(...pingTimes)+'ms, Average = '+Math.round(pingTimes.reduce((a,b)=>a+b,0)/pingTimes.length)+'ms');
+        break;
+
+      case 'tasklist':
+        cmdPrint('Image Name                     PID Session Name        Mem Usage\n' +
+          '========================= ======== ================ ============\n' +
+          'System Idle Process              0 Services                  8 K\n' +
+          'System                           4 Services                144 K\n' +
+          'smss.exe                       464 Services                832 K\n' +
+          'csrss.exe                      664 Services              4,272 K\n' +
+          'wininit.exe                    736 Services              5,124 K\n' +
+          'services.exe                   844 Services              7,816 K\n' +
+          'lsass.exe                      852 Services             14,128 K\n' +
+          'svchost.exe                   1116 Services             22,408 K\n' +
+          'explorer.exe                  4288 Console             94,216 K\n' +
+          'chrome.exe                    5120 Console            312,564 K\n' +
+          'notepad.exe                   6012 Console              8,832 K\n' +
+          'cmd.exe                       6448 Console              4,096 K\n' +
+          'MsMpEng.exe                   2864 Services            142,836 K\n' +
+          'RuntimeBroker.exe             3920 Console             24,312 K');
+        break;
+
+      case 'taskkill':
+        if (args.toLowerCase().includes('/f')) {
+          var procName = args.replace(/\/f/gi,'').replace(/\/im/gi,'').trim();
+          cmdPrint('SUCCESS: The process "' + (procName || 'process') + '" with PID ' + (Math.floor(Math.random()*8000)+1000) + ' has been terminated.');
+        } else {
+          cmdPrint("ERROR: Invalid argument. Use /F to force kill. Example: taskkill /F /IM notepad.exe");
+        }
+        break;
+
+      case 'systeminfo':
+        cmdPrint('Host Name:                 DESKTOP-WIN11\n' +
+          'OS Name:                   Microsoft Windows 11 Pro\n' +
+          'OS Version:                10.0.22631 N/A Build 22631\n' +
+          'OS Manufacturer:           Microsoft Corporation\n' +
+          'OS Configuration:          Standalone Workstation\n' +
+          'OS Build Type:             Multiprocessor Free\n' +
+          'Registered Owner:          User\n' +
+          'Registered Organization:   N/A\n' +
+          'Product ID:                00330-80000-00000-AA596\n' +
+          'Original Install Date:     ' + new Date(Date.now()-86400000*60).toLocaleDateString() + ', 12:00:00 AM\n' +
+          'System Boot Time:          ' + new Date(Date.now()-86400000).toLocaleDateString() + ', 9:15:22 AM\n' +
+          'System Manufacturer:       Dell Inc.\n' +
+          'System Model:              XPS 15 9530\n' +
+          'System Type:               x64-based PC\n' +
+          'Processor(s):              1 Processor(s) Installed. [01]: Intel64 Family 6 Core i7-13700H ~2.4 GHz\n' +
+          'BIOS Version:              Dell Inc. 1.14.0, 11/15/2023\n' +
+          'Windows Directory:         C:\\Windows\n' +
+          'System Directory:          C:\\Windows\\system32\n' +
+          'Boot Device:               \\Device\\HarddiskVolume2\n' +
+          'System Locale:             en-us;English (United States)\n' +
+          'Input Locale:              en-us;English (United States)\n' +
+          'Time Zone:                 (UTC-05:00) Eastern Time (US & Canada)\n' +
+          'Total Physical Memory:     16,384 MB\n' +
+          'Available Physical Memory: 8,192 MB\n' +
+          'Virtual Memory: Max Size:  32,768 MB\n' +
+          'Virtual Memory: Available: 21,440 MB\n' +
+          'Virtual Memory: In Use:    11,328 MB\n' +
+          'Page File Location(s):     C:\\pagefile.sys\n' +
+          'Domain:                    WORKGROUP');
+        break;
+
+      case 'netstat':
+        cmdPrint('Active Connections\n\n' +
+          '  Proto  Local Address          Foreign Address        State\n' +
+          '  TCP    0.0.0.0:80             0.0.0.0:0              LISTENING\n' +
+          '  TCP    0.0.0.0:443            0.0.0.0:0              LISTENING\n' +
+          '  TCP    127.0.0.1:1033         0.0.0.0:0              LISTENING\n' +
+          '  TCP    192.168.1.100:51234    142.250.185.14:443     ESTABLISHED\n' +
+          '  TCP    192.168.1.100:51235    13.107.42.14:443       ESTABLISHED\n' +
+          '  TCP    192.168.1.100:51236    104.16.184.41:443      TIME_WAIT\n' +
+          '  UDP    0.0.0.0:5353           *:*\n' +
+          '  UDP    0.0.0.0:5355           *:*');
+        break;
+
+      case 'set':
+        if (!args) {
+          Object.entries(cmdEnv).forEach(function(e) { cmdPrint(e[0]+'='+e[1]); });
+        } else if (args.includes('=')) {
+          var kv = args.split('='); cmdEnv[kv[0]] = kv.slice(1).join('=');
+          // silent
+        } else {
+          var val = cmdEnv[args.toUpperCase()];
+          cmdPrint(val ? args.toUpperCase()+'='+val : "Environment variable '"+args+"' not defined");
+        }
+        break;
+
+      case 'path': cmdPrint(cmdEnv.PATH); break;
+
+      case 'tree':
+        cmdPrint('Folder PATH listing for volume Local Disk\nVolume serial number is A4B2-9F31\n' +
+          cmdDir + '\n' +
+          '├───Documents\n│   ├───Work\n│   └───Personal\n' +
+          '├───Downloads\n├───Desktop\n├───Pictures\n│   ├───Camera Roll\n│   └───Screenshots\n' +
+          '├───Music\n└───Videos');
+        break;
+
+      case 'vol': cmdPrint(' Volume in drive C has no label.\n Volume Serial Number is A4B2-9F31'); break;
+
+      case 'where':
+        if (!arg1) { cmdPrint('ERROR: Missing pattern.'); break; }
+        var exes = { notepad: 'C:\\Windows\\System32\\notepad.exe', cmd: 'C:\\Windows\\System32\\cmd.exe', powershell: 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe', python: 'C:\\Python311\\python.exe', git: 'C:\\Program Files\\Git\\cmd\\git.exe' };
+        cmdPrint(exes[arg1.replace('.exe','')] || 'INFO: Could not find files for the given pattern(s).');
+        break;
+
+      case 'mkdir': case 'md':
+        cmdPrint(args ? '' : 'The syntax of the command is incorrect.');
+        if (args) cmdFiles.push(args);
+        break;
+
+      case 'cd':
+        if (!args || args === '.') { cmdPrint(cmdDir); break; }
+        if (args === '..') {
+          var ps = cmdDir.split('\\');
+          if (ps.length > 1) { ps.pop(); cmdDir = ps.join('\\') || 'C:'; }
+        } else if (args === '\\') {
+          cmdDir = 'C:';
+        } else {
+          cmdDir = cmdDir + '\\' + args;
+        }
+        var prompt = document.getElementById('cmd-prompt');
+        if (prompt) prompt.textContent = cmdDir + '>';
+        break;
+
+      case 'type':
+        if (!args) { cmdPrint('The syntax of the command is incorrect.'); break; }
+        if (args.endsWith('.txt')) cmdPrint(localStorage.getItem('np_content') || '(empty file)');
+        else cmdPrint('Access is denied.');
+        break;
+
+      case 'del': case 'erase':
+        if (!args) { cmdPrint('The syntax of the command is incorrect.'); break; }
+        cmdPrint('');  // silent on success
+        break;
+
+      case 'copy':
+        if (parts.length < 3) { cmdPrint('The syntax of the command is incorrect.'); break; }
+        cmdPrint('        1 file(s) copied.');
+        break;
+
+      case 'move':
+        if (parts.length < 3) { cmdPrint('The syntax of the command is incorrect.'); break; }
+        cmdPrint('        1 file(s) moved.');
+        break;
+
+      case 'ren': case 'rename':
+        if (parts.length < 3) { cmdPrint('The syntax of the command is incorrect.'); break; }
+        cmdPrint('');
+        break;
+
+      case 'attrib':
+        cmdPrint(cmdFiles.map(function(f) { return '  A          C:\\Users\\User\\'+f; }).join('\n'));
+        break;
+
+      case 'chkdsk':
+        cmdPrint('The type of the file system is NTFS.\nThe volume label is Local Disk.\n\nWARNING!  F parameter not specified.\nRunning CHKDSK in read-only mode.\n\nStage 1: Examining basic file system structure ...\n  524288 file records processed.\n\nFile verification completed.\nStage 2: Examining file name linkage ...\n  675248 index entries processed.\n\nIndex verification completed.\nStage 3: Examining security descriptors ...\nSecurity descriptor verification completed.\n\n  Windows has scanned the file system and found no problems.\n  No further action is required.\n\n953867775 KB total disk space.\n 12489472 KB in use by system.\n     65536 KB occupied by log file.\n890457600 KB available on disk.\n\n      4096 bytes in each allocation unit.\n 238466943 total allocation units on disk.\n 222614400 allocation units available on disk.');
+        break;
+
+      case 'sfc':
+        if (arg1 === '/scannow') {
+          cmdPrint('Beginning system scan.  This process will take some time.\n\nBeginning verification phase of system scan.\nVerification 100% complete.\n\nWindows Resource Protection did not find any integrity violations.');
+        } else { cmdPrint('Windows Resource Protection option not recognized.\nUse: sfc /scannow'); }
+        break;
+
+      case 'shutdown':
+        if (args.includes('/s')) {
+          cmdPrint(''); closeWin('cmd'); setTimeout(doShutdown, 500);
+        } else if (args.includes('/r')) {
+          cmdPrint(''); closeWin('cmd'); setTimeout(doRestart, 500);
+        } else if (args.includes('/l')) {
+          cmdPrint('Logging off...'); setTimeout(doShutdown, 1000);
+        } else {
+          cmdPrint('Usage:\n  shutdown /s [/t seconds]   - Shut down\n  shutdown /r [/t seconds]   - Restart\n  shutdown /l                - Log off\n  shutdown /a                - Abort');
+        }
+        break;
+
+      case 'net':
+        if (arg1 === 'user') cmdPrint('User accounts for \\\\DESKTOP-WIN11\n-------------------------------------------------------------------------------\nAdministrator            DefaultAccount           Guest\nUser                     WDAGUtilityAccount\nThe command completed successfully.');
+        else if (arg1 === 'start') cmdPrint('The '+parts.slice(2).join(' ')+' service is starting.\nThe '+parts.slice(2).join(' ')+' service was started successfully.');
+        else if (arg1 === 'stop') cmdPrint('The '+parts.slice(2).join(' ')+' service is stopping.\nThe '+parts.slice(2).join(' ')+' service was stopped successfully.');
+        else cmdPrint('The syntax of this command is:\n\nNET [ ACCOUNTS | COMPUTER | CONFIG | CONTINUE | FILE | GROUP | HELP |\n    HELPMSG | LOCALGROUP | PAUSE | SESSION | SHARE | START |\n    STATISTICS | STOP | TIME | USE | USER | VIEW ]');
+        break;
+
+      case 'find':
+        if (!arg1) { cmdPrint('FIND: Parameter format not correct'); break; }
+        cmdPrint('---------- NOTES.TXT\nFound text in file.');
+        break;
+
+      case 'title':
+        var winBar = document.querySelector('#win-cmd .win-title-text');
+        if (winBar && args) winBar.textContent = args;
+        break;
+
+      case 'color':
+        var out2 = document.getElementById('cmd-out');
+        var wrap = document.querySelector('.cmd-wrap');
+        if (arg1 === '0a' || arg1 === 'a') { if(out2)out2.style.color='#00ff00'; } // green
+        else if (arg1 === '0c' || arg1 === 'c') { if(out2)out2.style.color='#ff4444'; }
+        else if (arg1 === '09' || arg1 === 'b') { if(out2)out2.style.color='#4af'; }
+        else if (!arg1 || arg1 === '07') { if(out2)out2.style.color='#cccccc'; }
+        else cmdPrint('');
+        break;
+
+      case 'powershell': case 'ps':
+        cmdPrint('Windows PowerShell\nCopyright (C) Microsoft Corporation. All rights reserved.\n\nPS '+cmdDir+'> ');
+        break;
+
+      case 'python':
+        cmdPrint("Python 3.11.5 (tags/v3.11.5:cce6ba9, Aug 24 2023, 14:38:34)\nType 'copyright', 'credits' or 'license' for more information.\n>>>");
+        break;
+
+      case 'exit': closeWin('cmd'); break;
+
+      default:
+        cmdPrint("'"+escHtml(cmd)+"' is not recognized as an internal or external command,\noperable program or batch file.");
+    }
+  }
+
+  /* ============================================================
+     PAINT
+  ============================================================ */
+  var ptTool = 'pen', ptColor = '#000000', ptSize = 4, ptDrawing = false, ptLast = null;
+
+  window.openPaint = function() {
+    var colors = ['#000000','#ffffff','#c00000','#ff0000','#ffc000','#ffff00','#92d050','#00b050','#00b0f0','#0070c0','#7030a0','#ff66cc','#996633','#808080','#c0c0c0'];
+    createWindow('paint', 'Paint', 'https://img.icons8.com/fluency/32/paint-palette.png',
+      '<div class="pt-wrap">' +
+        '<div class="pt-toolbar">' +
+          '<button class="pt-tool-btn active" onclick="ptSetTool(\'pen\',this)">✎ Pencil</button>' +
+          '<button class="pt-tool-btn" onclick="ptSetTool(\'brush\',this)">🖌 Brush</button>' +
+          '<button class="pt-tool-btn" onclick="ptSetTool(\'eraser\',this)">▭ Eraser</button>' +
+          '<button class="pt-tool-btn" onclick="ptSetTool(\'fill\',this)">🪣 Fill</button>' +
+          '<button class="pt-tool-btn" onclick="ptSetTool(\'line\',this)">╲ Line</button>' +
+          '<button class="pt-tool-btn" onclick="ptSetTool(\'rect\',this)">▭ Rect</button>' +
+          '<button class="pt-tool-btn" onclick="ptSetTool(\'circle\',this)">◯ Circle</button>' +
+          '<span style="width:1px;background:#ccc;height:24px;margin:0 4px;"></span>' +
+          '<label style="font-size:12px;">Size:</label>' +
+          '<input type="range" class="pt-size" min="1" max="40" value="4" oninput="ptSize=+this.value;document.getElementById(\'pt-sz-val\').textContent=this.value+\'px\'"/>' +
+          '<span id="pt-sz-val" style="font-size:12px;">4px</span>' +
+          '<span style="width:1px;background:#ccc;height:24px;margin:0 4px;"></span>' +
+          '<div class="pt-colors">'+colors.map(function(c){return '<div class="pt-color'+(c==='#000000'?' selected':'')+'" style="background:'+c+';" onclick="ptSetColor(\''+c+'\',this)"></div>';}).join('')+'</div>' +
+          '<input type="color" style="width:24px;height:24px;border:none;cursor:pointer;" onchange="ptSetColor(this.value,null)"/>' +
+          '<button class="pt-tool-btn" onclick="ptClear()">🗑 Clear</button>' +
+          '<button class="pt-tool-btn" onclick="ptSave()">💾 Save</button>' +
+        '</div>' +
+        '<div class="pt-canvas-wrap"><canvas id="paint-canvas" width="1200" height="700" style="background:#fff;"></canvas></div>' +
+      '</div>',
+      { w: 920, h: 600 });
+    setTimeout(initPaintCanvas, 60);
+  };
+
+  function initPaintCanvas() {
+    var canvas = document.getElementById('paint-canvas'); if (!canvas) return;
+    var ctx = canvas.getContext('2d');
+    var startX, startY, snapshot;
+    canvas.addEventListener('mousedown', function(e) {
+      ptDrawing = true;
+      var r = canvas.getBoundingClientRect();
+      startX = (e.clientX - r.left) * (canvas.width/r.width);
+      startY = (e.clientY - r.top) * (canvas.height/r.height);
+      ptLast = { x:startX, y:startY };
+      if (ptTool === 'fill') { ptFill(ctx, Math.round(startX), Math.round(startY), ptColor); ptDrawing = false; return; }
+      snapshot = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    });
+    canvas.addEventListener('mousemove', function(e) {
+      if (!ptDrawing) return;
+      var r = canvas.getBoundingClientRect();
+      var x = (e.clientX - r.left) * (canvas.width/r.width);
+      var y = (e.clientY - r.top) * (canvas.height/r.height);
+      ctx.strokeStyle = ptTool === 'eraser' ? '#fff' : ptColor;
+      ctx.fillStyle = ptColor;
+      ctx.lineWidth = ptTool === 'brush' ? ptSize*3 : ptTool === 'eraser' ? ptSize*4 : ptSize;
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      if (['pen','brush','eraser'].includes(ptTool)) {
+        ctx.beginPath(); ctx.moveTo(ptLast.x, ptLast.y); ctx.lineTo(x, y); ctx.stroke();
+        ptLast = { x:x, y:y };
+      } else if (ptTool === 'line') { ctx.putImageData(snapshot,0,0); ctx.beginPath(); ctx.moveTo(startX,startY); ctx.lineTo(x,y); ctx.stroke(); }
+      else if (ptTool === 'rect') { ctx.putImageData(snapshot,0,0); ctx.strokeRect(startX,startY,x-startX,y-startY); }
+      else if (ptTool === 'circle') { ctx.putImageData(snapshot,0,0); ctx.beginPath(); ctx.ellipse(startX+(x-startX)/2,startY+(y-startY)/2,Math.abs(x-startX)/2,Math.abs(y-startY)/2,0,0,2*Math.PI); ctx.stroke(); }
+    });
+    canvas.addEventListener('mouseup', function() { ptDrawing = false; ptLast = null; });
+    canvas.addEventListener('mouseleave', function() { ptDrawing = false; });
+  }
+
+  window.ptSetTool = function(tool, btn) {
+    ptTool = tool;
+    document.querySelectorAll('.pt-tool-btn').forEach(function(b) { b.classList.remove('active'); });
+    if (btn) btn.classList.add('active');
+  };
+  window.ptSetColor = function(color, el) {
+    ptColor = color;
+    document.querySelectorAll('.pt-color').forEach(function(c) { c.classList.remove('selected'); });
+    if (el) el.classList.add('selected');
+  };
+  function ptFill(ctx, x, y, fillColor) {
+    var imgData = ctx.getImageData(0,0,ctx.canvas.width,ctx.canvas.height);
+    var data = imgData.data;
+    var ti = (y*ctx.canvas.width+x)*4;
+    var tr = data[ti], tg = data[ti+1], tb = data[ti+2];
+    var fc = parseInt(fillColor.slice(1),16);
+    var fr=(fc>>16)&0xff, fg=(fc>>8)&0xff, fb=fc&0xff;
+    if (tr===fr && tg===fg && tb===fb) return;
+    var stack=[[x,y]], w=ctx.canvas.width, h=ctx.canvas.height;
+    while (stack.length) {
+      var p=stack.pop(), cx=p[0], cy=p[1];
+      if (cx<0||cx>=w||cy<0||cy>=h) continue;
+      var idx=(cy*w+cx)*4;
+      if (data[idx]!==tr||data[idx+1]!==tg||data[idx+2]!==tb) continue;
+      data[idx]=fr; data[idx+1]=fg; data[idx+2]=fb; data[idx+3]=255;
+      stack.push([cx+1,cy],[cx-1,cy],[cx,cy+1],[cx,cy-1]);
+    }
+    ctx.putImageData(imgData,0,0);
+  }
+  window.ptClear = function() {
+    var c=document.getElementById('paint-canvas');
+    if(c){var ctx=c.getContext('2d');ctx.clearRect(0,0,c.width,c.height);ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);}
+  };
+  window.ptSave = function() {
+    var c=document.getElementById('paint-canvas'); if(!c) return;
+    var a=document.createElement('a'); a.href=c.toDataURL('image/png'); a.download='drawing.png'; a.click();
+  };
+
+  /* ============================================================
+     MICROSOFT STORE
+  ============================================================ */
+  var storeApps = [
+    {name:'Spotify',cat:'Music',rating:'4.5',icon:'https://img.icons8.com/fluency/96/spotify.png',bg:'#1DB954'},
+    {name:'Netflix',cat:'Entertainment',rating:'4.2',icon:'https://img.icons8.com/fluency/96/netflix.png',bg:'#E50914'},
+    {name:'Discord',cat:'Social',rating:'4.7',icon:'https://img.icons8.com/fluency/96/discord.png',bg:'#5865F2'},
+    {name:'VLC',cat:'Media',rating:'4.8',icon:'https://img.icons8.com/fluency/96/vlc.png',bg:'#FF8800'},
+    {name:'WhatsApp',cat:'Messaging',rating:'4.3',icon:'https://img.icons8.com/fluency/96/whatsapp.png',bg:'#25D366'},
+    {name:'Zoom',cat:'Productivity',rating:'4.0',icon:'https://img.icons8.com/fluency/96/zoom.png',bg:'#2D8CFF'},
+    {name:'Adobe Reader',cat:'Productivity',rating:'4.4',icon:'https://img.icons8.com/fluency/96/adobe-acrobat.png',bg:'#DC143C'},
+    {name:'7-Zip',cat:'Utilities',rating:'4.9',icon:'https://img.icons8.com/fluency/96/zip.png',bg:'#666'}
+  ];
+
+  window.openStore = function() {
+    createWindow('store', 'Microsoft Store', 'https://img.icons8.com/fluency/32/microsoft-store.png',
+      '<div class="ms-wrap">' +
+        '<div class="ms-sidebar">' +
+          '<div style="padding:8px;margin-bottom:8px;"><input style="width:100%;background:#fff;border:1px solid rgba(0,0,0,.2);border-radius:16px;padding:6px 12px;font-size:12px;outline:none;" placeholder="🔍 Search apps..."/></div>' +
+          ['Home','Apps','Games','Movies & TV','Books'].map(function(t,i){return '<div class="ms-sitem'+(i===0?' ms-active':'')+'"><img src="https://img.icons8.com/fluency/32/'+['home-page','application','game-controller','retro-tv','open-book'][i]+'.png" onerror="this.style.display=\'none\'"/>'+t+'</div>';}).join('') +
+          '<div style="margin-top:16px;padding:8px;font-size:11px;color:#888;">CATEGORIES</div>' +
+          ['Entertainment','Productivity','Utilities','Developer Tools'].map(function(c){return '<div class="ms-sitem" style="font-size:12px;">'+c+'</div>';}).join('') +
+        '</div>' +
+        '<div class="ms-main">' +
+          '<div class="ms-hero"><div style="position:relative;z-index:1;"><div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:1px;opacity:.8;margin-bottom:6px;">FEATURED</div><div style="font-size:26px;font-weight:700;margin-bottom:6px;">Microsoft 365</div><div style="font-size:13px;opacity:.8;margin-bottom:12px;">The complete productivity suite</div><button style="background:#fff;color:#0067c0;border:none;padding:8px 20px;border-radius:16px;cursor:pointer;font-size:13px;">Get</button></div></div>' +
+          '<div style="font-size:16px;font-weight:600;color:#111;margin-bottom:12px;">Top free apps</div>' +
+          '<div class="ms-apps-grid">'+storeApps.map(function(a){return '<div class="ms-app-card" onclick="showNotif(\'Microsoft Store\',\'Installing '+a.name+'...\',\'https://img.icons8.com/fluency/32/microsoft-store.png\')"><div class="ms-card-img" style="background:linear-gradient(135deg,'+a.bg+'22,'+a.bg+'44)"><img src="'+a.icon+'" style="width:56px;height:56px;" onerror="this.style.display=\'none\'"/></div><div class="ms-card-info"><h4>'+a.name+'</h4><div class="ms-stars">'+'★'.repeat(Math.floor(+a.rating))+'☆'.repeat(5-Math.floor(+a.rating))+'</div><span>'+a.cat+'</span></div></div>';}).join('')+'</div>' +
+        '</div>' +
+      '</div>',
+      { w: 920, h: 600 });
+  };
+
+  /* ============================================================
+     SPOTIFY
+  ============================================================ */
+  var spAlbums = [
+    {title:'Blinding Lights EP',artist:'The Weeknd',color:'#8B0000'},
+    {title:'Future Nostalgia',artist:'Dua Lipa',color:'#8B008B'},
+    {title:'Midnights',artist:'Taylor Swift',color:'#00008B'},
+    {title:'Un Verano Sin Ti',artist:'Bad Bunny',color:'#006400'},
+    {title:'Renaissance',artist:'Beyoncé',color:'#8B6914'},
+    {title:"Harry's House",artist:'Harry Styles',color:'#2E8B57'}
+  ];
+  var spPlaying = false, spCurrentTrack = {title:'Blinding Lights',artist:'The Weeknd'}, spTrackIdx = 0;
+
+  window.openSpotify = function() {
+    createWindow('spotify', 'Spotify', 'https://img.icons8.com/fluency/32/spotify.png',
+      '<div class="sp-wrap"><div class="sp-top">' +
+        '<div class="sp-sidebar">' +
+          '<div class="sp-logo"><svg height="30" viewBox="0 0 167.1 167.1" fill="#1DB954"><path d="M83.55 0C37.37 0 0 37.37 0 83.55s37.37 83.55 83.55 83.55 83.55-37.37 83.55-83.55S129.73 0 83.55 0zm38.38 120.46c-1.5 2.46-4.72 3.23-7.18 1.73-19.66-12.02-44.41-14.74-73.53-8.08-2.8.64-5.6-1.1-6.25-3.9-.64-2.8 1.1-5.6 3.9-6.25 31.92-7.3 59.3-4.16 81.44 9.34 2.46 1.5 3.24 4.7 1.62 7.16zm10.24-22.8c-1.89 3.07-5.9 4.03-8.97 2.15-22.51-13.84-56.82-17.85-83.47-9.77-3.45 1.04-7.1-.9-8.15-4.35-1.04-3.45.9-7.1 4.35-8.15 30.44-9.24 68.24-4.77 94.1 11.15 3.06 1.89 4.03 5.9 2.14 8.97zm.88-23.73C107.8 55.7 63.73 54.25 37.04 62.19c-4.14 1.26-8.52-1.07-9.78-5.21-1.26-4.14 1.07-8.52 5.21-9.78 30.77-9.35 81.93-7.54 114.28 12.03 3.73 2.22 4.96 7.02 2.74 10.75-2.2 3.73-7.02 4.97-10.74 2.75z"/></svg>' +
+          '<span style="font-size:16px;font-weight:700;color:#fff;">Spotify</span></div>' +
+          '<div class="sp-nav-item sp-active"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>Home</div>' +
+          '<div class="sp-nav-item"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>Search</div>' +
+          '<div class="sp-nav-item"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>Your Library</div>' +
+          '<div style="height:1px;background:rgba(255,255,255,.08);margin:12px 0;"></div>' +
+          ['Liked Songs','Chill Vibes','Workout Mix','Late Night Drive'].map(function(p){return '<div class="sp-nav-item" style="font-size:12.5px;">'+p+'</div>';}).join('') +
+        '</div>' +
+        '<div class="sp-main">' +
+          '<div class="sp-section-title">Good afternoon</div>' +
+          '<div class="sp-grid">'+spAlbums.map(function(a,i){return '<div class="sp-card" onclick="spPlay('+i+')"><div class="sp-card-img" style="display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,'+a.color+',#111);"><svg width="40" height="40" viewBox="0 0 24 24" fill="rgba(255,255,255,.3)"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg></div><h4>'+a.title+'</h4><p>'+a.artist+'</p></div>';}).join('')+'</div>' +
+          '<div class="sp-section-title">Recently played</div>' +
+          '<div class="sp-grid">'+['Top Hits 2024','Hot Country','Pop Rising','Rap Caviar','Viva Latino'].map(function(p){return '<div class="sp-card"><div class="sp-card-img" style="background:linear-gradient(135deg,#333,#111);display:flex;align-items:center;justify-content:center;font-size:28px;">🎵</div><h4>'+p+'</h4><p>Playlist</p></div>';}).join('')+'</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="sp-player">' +
+        '<div class="sp-player-left"><div class="sp-thumb"></div>' +
+          '<div><div style="font-size:13px;font-weight:500;" id="sp-title">'+spCurrentTrack.title+'</div><div style="font-size:11px;color:#b3b3b3;" id="sp-artist">'+spCurrentTrack.artist+'</div></div></div>' +
+        '<div class="sp-player-center">' +
+          '<div class="sp-controls">' +
+            '<button class="sp-ctrl-btn" onclick="spPrev()"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg></button>' +
+            '<button class="sp-ctrl-btn sp-play-btn" id="sp-play-btn" onclick="spToggle()"><svg id="sp-play-icon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button>' +
+            '<button class="sp-ctrl-btn" onclick="spNext()"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg></button>' +
+          '</div>' +
+          '<div style="display:flex;align-items:center;gap:8px;width:100%;"><span style="font-size:11px;color:#b3b3b3;" id="sp-cur">1:24</span><div class="sp-progress"><div class="sp-progress-fill" id="sp-prog"></div></div><span style="font-size:11px;color:#b3b3b3;">3:45</span></div>' +
+        '</div>' +
+        '<div class="sp-vol"><svg width="16" height="16" viewBox="0 0 24 24" fill="#b3b3b3"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.8-1-3.3-2.5-4v8c1.5-.7 2.5-2.2 2.5-4z"/></svg><input type="range" style="flex:1;accent-color:#1DB954;" value="70" min="0" max="100"/></div>' +
+      '</div></div>',
+      { w: 920, h: 600, theme: 'dark' });
+  };
+
+  window.spPlay = function(idx) {
+    spTrackIdx = idx; spCurrentTrack = spAlbums[idx];
+    var t=document.getElementById('sp-title'), a=document.getElementById('sp-artist');
+    if(t) t.textContent = spCurrentTrack.title;
+    if(a) a.textContent = spCurrentTrack.artist;
+    spPlaying = true; updateSpPlayBtn();
+    spShowToast('Now playing: ' + spCurrentTrack.title);
+  };
+  window.spToggle = function() { spPlaying = !spPlaying; updateSpPlayBtn(); };
+  window.spPrev = function() { spTrackIdx = (spTrackIdx-1+spAlbums.length)%spAlbums.length; spPlay(spTrackIdx); };
+  window.spNext = function() { spTrackIdx = (spTrackIdx+1)%spAlbums.length; spPlay(spTrackIdx); };
+  function updateSpPlayBtn() {
+    var icon = document.getElementById('sp-play-icon'); if(!icon) return;
+    icon.innerHTML = spPlaying ? '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>' : '<path d="M8 5v14l11-7z"/>';
+  }
+  var spProgVal = 35;
+  setInterval(function() {
+    if (!spPlaying) return;
+    spProgVal = (spProgVal + 0.1) % 100;
+    var p=document.getElementById('sp-prog'); if(p) p.style.width=spProgVal+'%';
+    var cur=document.getElementById('sp-cur');
+    if(cur){var secs=Math.floor(spProgVal*225/100);cur.textContent=Math.floor(secs/60)+':'+(secs%60).toString().padStart(2,'0');}
+  }, 500);
+  function spShowToast(msg) {
+    var t=document.createElement('div'); t.className='sp-toast'; t.textContent=msg;
+    document.body.appendChild(t); setTimeout(function(){t.remove();},2500);
+  }
+
+  /* ============================================================
+     RECYCLE BIN
+  ============================================================ */
+  var recycleItems = JSON.parse(localStorage.getItem('recycle_items')||'null') || [
+    {name:'old_project.zip',type:'ZIP File',size:'14.2 MB',deleted:'5/10/2026 9:34 AM',orig:'C:\\Users\\User\\Downloads'},
+    {name:'draft.docx',type:'Word Document',size:'42 KB',deleted:'5/9/2026 3:12 PM',orig:'C:\\Users\\User\\Documents'},
+    {name:'screenshot.png',type:'PNG Image',size:'1.8 MB',deleted:'5/8/2026 7:45 PM',orig:'C:\\Users\\User\\Desktop'},
+    {name:'setup_old.exe',type:'Application',size:'88.4 MB',deleted:'5/7/2026 11:20 AM',orig:'C:\\Users\\User\\Downloads'}
+  ];
+  var rbSelected = new Set();
+
+  window.openRecycle = function() {
+    createWindow('recycle', 'Recycle Bin', 'https://img.icons8.com/fluency/32/full-trash.png',
+      '<div class="rb-wrap">' +
+        '<div class="rb-toolbar">' +
+          '<button class="rb-tool-btn" onclick="rbEmpty()">🗑 Empty</button>' +
+          '<button class="rb-tool-btn" onclick="rbRestore()">↩ Restore selected</button>' +
+          '<div style="flex:1;"></div><span style="font-size:12px;color:#666;" id="rb-count"></span>' +
+        '</div>' +
+        '<div class="rb-header"><span>Name</span><span>Original Location</span><span>Date Deleted</span><span>Size</span></div>' +
+        '<div class="rb-content" id="rb-content"></div>' +
+      '</div>',
+      { w: 780, h: 500 });
+    setTimeout(renderRecycle, 50);
+  };
+
+  function renderRecycle() {
+    var el=document.getElementById('rb-content'), cnt=document.getElementById('rb-count');
+    if(!el) return;
+    if(cnt) cnt.textContent=recycleItems.length+' item(s)';
+    if(!recycleItems.length){el.innerHTML='<div class="rb-empty"><img src="https://img.icons8.com/fluency/96/empty-trash.png" onerror="this.src=\'https://img.icons8.com/color/96/empty-trash.png\'"/><p>Recycle Bin is empty</p></div>';return;}
+    var iconMap={'ZIP File':'zip','Word Document':'word','PNG Image':'image','Application':'exe'};
+    el.innerHTML=recycleItems.map(function(item,i){
+      return '<div class="rb-row'+(rbSelected.has(i)?' rb-selected':'')+'" onclick="rbSelect('+i+',event)">'+
+        '<span style="display:flex;align-items:center;gap:6px;"><img src="https://img.icons8.com/fluency/32/'+(iconMap[item.type]||'document')+'.png" onerror="this.src=\'https://img.icons8.com/color/32/document.png\'" style="width:16px;"/>'+item.name+'</span>'+
+        '<span style="font-size:12px;color:#555;">'+item.orig+'</span>'+
+        '<span style="font-size:12px;color:#555;">'+item.deleted+'</span>'+
+        '<span style="font-size:12px;color:#555;">'+item.size+'</span>'+
+        '</div>';
+    }).join('');
+  }
+
+  window.rbSelect = function(i,e) {
+    if(!e.ctrlKey) rbSelected.clear();
+    rbSelected.has(i)?rbSelected.delete(i):rbSelected.add(i);
+    renderRecycle();
+  };
+  window.rbEmpty = function() {
+    if(confirm('Permanently delete all items in Recycle Bin?')){
+      recycleItems=[]; localStorage.setItem('recycle_items',JSON.stringify(recycleItems)); rbSelected.clear(); renderRecycle();
+      showNotif('Recycle Bin','Recycle Bin emptied.','https://img.icons8.com/fluency/32/empty-trash.png');
+    }
+  };
+  window.rbRestore = function() {
+    if(!rbSelected.size){showNotif('Recycle Bin','Select items to restore first.','https://img.icons8.com/fluency/32/full-trash.png');return;}
+    var names=[...rbSelected].map(function(i){return recycleItems[i].name;});
+    recycleItems=recycleItems.filter(function(_,i){return !rbSelected.has(i);});
+    localStorage.setItem('recycle_items',JSON.stringify(recycleItems)); rbSelected.clear(); renderRecycle();
+    showNotif('Recycle Bin','Restored: '+names.join(', '),'https://img.icons8.com/fluency/32/restore.png');
+  };
+
+  /* ============================================================
+     ROBLOX
+  ============================================================ */
+  window.openRoblox = function() {
+    var gl = document.getElementById('game-launch-screen');
+    var glImg = document.getElementById('gl-img');
+    var glTitle = document.getElementById('gl-title');
+    var glSub = document.getElementById('gl-sub');
+    glImg.src = 'https://img.icons8.com/color/96/roblox.png';
+    glTitle.textContent = 'Roblox';
+    glSub.textContent = 'Launching RobloxPlayerBeta.exe...';
+    gl.style.background = 'linear-gradient(135deg,#0f0f0f,#1a1a2e)';
+    gl.classList.add('show');
+
+    // Try the roblox:// URI scheme (works if Roblox is installed)
+    try { window.location.href = 'roblox://experiences/start'; } catch(e) {}
+
+    setTimeout(function() {
+      gl.classList.remove('show');
+      showNotif('Roblox', 'Launching Roblox... If it didn\'t open, make sure Roblox is installed.', 'https://img.icons8.com/color/32/roblox.png');
+    }, 3000);
+  };
+
+  /* ============================================================
+     MINECRAFT
+  ============================================================ */
+  window.openMinecraft = function() {
+    var gl = document.getElementById('game-launch-screen');
+    var glImg = document.getElementById('gl-img');
+    var glTitle = document.getElementById('gl-title');
+    var glSub = document.getElementById('gl-sub');
+    glImg.src = 'https://img.icons8.com/color/96/minecraft-logo.png';
+    glTitle.textContent = 'Minecraft';
+    glSub.textContent = 'Launching via TLauncher (javaw.exe)...';
+    gl.style.background = 'linear-gradient(135deg,#1a1a0a,#2d4a1e)';
+    gl.classList.add('show');
+
+    // Try minecraft:// URI if available
+    try { window.location.href = 'minecraft://'; } catch(e) {}
+
+    setTimeout(function() {
+      gl.classList.remove('show');
+      showNotif('Minecraft', 'Launching Minecraft via TLauncher... If it didn\'t open, launch TLauncher directly.', 'https://img.icons8.com/color/32/minecraft-logo.png');
+    }, 3000);
+  };
+
+  /* ============================================================
+     START MENU
+  ============================================================ */
+  var startOpen = false;
+  window.toggleStartMenu = function() {
+    startOpen = !startOpen;
+    document.getElementById('start-menu').classList.toggle('open', startOpen);
+    document.getElementById('start-btn').classList.toggle('tb-active', startOpen);
+    if (startOpen) setTimeout(function(){document.getElementById('start-search')?.focus();}, 200);
+  };
+  window.closeStartMenu = function() {
+    startOpen = false;
+    document.getElementById('start-menu').classList.remove('open');
+    document.getElementById('start-btn').classList.remove('tb-active');
+  };
+  window.focusStartSearch = function() {
+    if (!startOpen) toggleStartMenu();
+    setTimeout(function(){document.getElementById('start-search')?.focus();}, 250);
+  };
+  window.filterApps = function(q) {
+    var grid = document.getElementById('pinned-grid'); if (!grid) return;
+    grid.querySelectorAll('.pin-app').forEach(function(el) {
+      var name = el.querySelector('span')?.textContent.toLowerCase() || '';
+      el.style.display = q && !name.includes(q.toLowerCase()) ? 'none' : '';
+    });
+  };
+
+  /* ============================================================
+     CLOCK & CALENDAR
+  ============================================================ */
+  function updateClock() {
+    var now = new Date();
+    var t = document.getElementById('clock-time'), d = document.getElementById('clock-date');
+    if(t) t.textContent = now.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:true});
+    if(d) d.textContent = now.toLocaleDateString('en-US',{month:'2-digit',day:'2-digit',year:'numeric'});
+  }
+  updateClock(); setInterval(updateClock, 1000);
+
+  window.toggleCalendar = function() {
+    var panel = document.getElementById('cal-panel');
+    var isOpen = panel.classList.contains('open');
+    if (!isOpen) renderCalendar();
+    panel.classList.toggle('open');
+  };
+
+  function renderCalendar() {
+    var now = new Date(), year = now.getFullYear(), month = now.getMonth();
+    var months=['January','February','March','April','May','June','July','August','September','October','November','December'];
+    var firstDay = new Date(year,month,1).getDay();
+    var daysInMonth = new Date(year,month+1,0).getDate();
+    var cells = '';
+    for(var i=0;i<firstDay;i++) cells+='<td></td>';
+    for(var d=1;d<=daysInMonth;d++){
+      var isToday=d===now.getDate();
+      cells+='<td style="text-align:center;padding:5px 3px;border-radius:50%;cursor:pointer;'+(isToday?'background:#0067c0;color:#fff;font-weight:600;':'')+'" onmouseenter="if(!'+isToday+')this.style.background=\'rgba(255,255,255,.12)\'" onmouseleave="if(!'+isToday+')this.style.background=\'\'">'+d+'</td>';
+      if((firstDay+d)%7===0&&d<daysInMonth) cells+='</tr><tr>';
+    }
+    document.getElementById('cal-content').innerHTML=
+      '<div style="display:flex;justify-content:space-between;margin-bottom:12px;"><span style="font-size:15px;font-weight:600;">'+months[month]+' '+year+'</span></div>'+
+      '<table style="width:100%;font-size:12px;color:rgba(255,255,255,.8);"><tr>'+['Su','Mo','Tu','We','Th','Fr','Sa'].map(function(d){return '<th style="text-align:center;padding:4px;color:rgba(255,255,255,.5);font-weight:400;">'+d+'</th>';}).join('')+'</tr><tr>'+cells+'</tr></table>'+
+      '<div style="margin-top:16px;padding-top:12px;border-top:1px solid rgba(255,255,255,.1);"><div style="font-size:12px;color:rgba(255,255,255,.5);margin-bottom:8px;">TODAY\'S EVENTS</div><div style="font-size:12.5px;color:rgba(255,255,255,.4);text-align:center;">No events for today</div></div>';
+  }
+
+  /* ============================================================
+     NOTIFICATIONS
+  ============================================================ */
+  window.showNotif = function(title, message, icon) {
+    var area = document.getElementById('notif-area');
+    var notif = document.createElement('div'); notif.className = 'notif';
+    notif.innerHTML = '<img src="'+(icon||'https://img.icons8.com/fluency/32/info.png')+'" onerror="this.style.display=\'none\'" alt=""/>'+
+      '<div><div style="font-weight:600;font-size:12.5px;margin-bottom:2px;">'+title+'</div>'+
+      '<div style="font-size:12px;color:rgba(255,255,255,.7);">'+message+'</div></div>';
+    area.appendChild(notif);
+    setTimeout(function(){notif.style.opacity='0';},3500);
+    setTimeout(function(){notif.remove();},4000);
+  };
+
+  /* ============================================================
+     CONTEXT MENU
+  ============================================================ */
+  document.getElementById('desktop').addEventListener('contextmenu', function(e) {
+    if(e.target.closest('.win')||e.target.closest('#taskbar')||e.target.closest('#start-menu')) return;
+    e.preventDefault();
+    var menu = document.getElementById('ctx-menu');
+    menu.style.left = Math.min(e.clientX, window.innerWidth-220)+'px';
+    menu.style.top = Math.min(e.clientY, window.innerHeight-200)+'px';
+    menu.classList.add('open');
+  });
+
+  window.closeCtxMenu = function() { document.getElementById('ctx-menu').classList.remove('open'); };
+
+  document.addEventListener('click', function(e) {
+    if(!e.target.closest('#ctx-menu')) closeCtxMenu();
+    if(!e.target.closest('#start-menu')&&!e.target.closest('#start-btn')&&startOpen) closeStartMenu();
+    if(!e.target.closest('#cal-panel')&&!e.target.closest('.tray-btn')) document.getElementById('cal-panel').classList.remove('open');
+    if(!e.target.closest('.np-menu')) closeNpMenus();
+  });
+
+  document.addEventListener('keydown', function(e) {
+    if(e.key==='Escape'){closeCtxMenu();closeStartMenu();document.getElementById('cal-panel').classList.remove('open');}
+    if(e.ctrlKey&&e.key==='s'&&document.getElementById('np-text')){e.preventDefault();window.npSave();}
+  });
+
+  /* ============================================================
+     APP LAUNCHER
+  ============================================================ */
+  window.openApp = function(id) {
+    switch(id) {
+      case 'explorer':  window.openExplorer(); break;
+      case 'notepad':   window.openNotepad(); break;
+      case 'browser':   window.openBrowser(); break;
+      case 'cmd':       window.openCmd(); break;
+      case 'paint':     window.openPaint(); break;
+      case 'store':     window.openStore(); break;
+      case 'spotify':   window.openSpotify(); break;
+      case 'recycle':   window.openRecycle(); break;
+      case 'roblox':    window.openRoblox(); break;
+      case 'minecraft': window.openMinecraft(); break;
+    }
+  };
+
+})();
+</script>
+</body>
+</html>
